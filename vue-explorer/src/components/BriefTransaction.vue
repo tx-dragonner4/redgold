@@ -37,7 +37,7 @@
   </div>
 </template>
 <script>
-import HashLink from "@/components/HashLink.vue";
+import HashLink from "@/components/util/HashLink.vue";
 import RenderTime from "@/components/RenderTime.vue";
 export default {
   name: "BriefTransaction",
