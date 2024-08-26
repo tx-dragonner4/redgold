@@ -84,37 +84,36 @@ async fn debug_events2() -> RgResult<()> {
 
     let mut p1 = PartyEvents::new(&key, &NetworkEnvironment::Main, &relay);
     let mut p2 = PartyEvents::new(&key, &NetworkEnvironment::Main, &relay);
-
-    let seeds = relay.node_config.seeds_now_pk();
-    for (ev1, ev2) in ev.iter().zip(evhn.iter()) {
-        let t1 = ev1.time(&seeds).expect("a");
-        let t2 = ev2.time(&seeds).expect("a");
-        println!("{} {}", t1, t2);
-        let h1 = ev1.identifier();
-        let h2 = ev2.identifier();
-        println!("{} {}", h1, h2);
-        assert_eq!(h1, h2);
-        assert_eq!(t1, t2);
-        // assert_eq!(ev1.ser_tx(), ev2.ser_tx());
-        println!("event1: {}", ev1.ser_tx());
-        println!("event2: {}", ev2.ser_tx());
-        let bv1a = p1.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
-        let bv2a = p2.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
-
-        let bal1 = p1.balance_with_deltas_applied.clone();
-        let bal2 = p2.balance_with_deltas_applied.clone();
-
-        p1.process_event(ev1).await.expect("works");
-        p2.process_event(ev2).await.expect("works");
-        let bv1 = p1.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
-        let bv2 = p2.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
-
-        let bal1b = p1.balance_with_deltas_applied.clone();
-        let bal2b = p2.balance_with_deltas_applied.clone();
-
-
-        assert_eq!(bal1b, bal2b);
-    }
+    //
+    // let seeds = relay.node_config.seeds_now_pk();
+    // for (ev1, ev2) in ev.iter().zip(evhn.iter()) {
+    //     let t1 = ev1.time(&seeds).expect("a");
+    //     let t2 = ev2.time(&seeds).expect("a");
+    //     println!("{} {}", t1, t2);
+    //     let h1 = ev1.identifier();
+    //     let h2 = ev2.identifier();
+    //     println!("{} {}", h1, h2);
+    //     assert_eq!(h1, h2);
+    //     assert_eq!(t1, t2);
+    //     // assert_eq!(ev1.ser_tx(), ev2.ser_tx());
+    //     println!("event1: {}", ev1.ser_tx());
+    //     println!("event2: {}", ev2.ser_tx());
+    //     let bv1a = p1.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
+    //     let bv2a = p2.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
+    //
+    //     let bal1 = p1.balance_with_deltas_applied.clone();
+    //     let bal2 = p2.balance_with_deltas_applied.clone();
+    //
+    //     p1.process_event(ev1).await.expect("works");
+    //     p2.process_event(ev2).await.expect("works");
+    //     let bv1 = p1.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
+    //     let bv2 = p2.central_prices.get(&SupportedCurrency::Ethereum).map(|p| p.base_volume.amount_i64_or());
+    //
+    //     let bal1b = p1.balance_with_deltas_applied.clone();
+    //     let bal2b = p2.balance_with_deltas_applied.clone();
+    //
+    //     assert_eq!(bal1b, bal2b);
+    // }
 
     // convert_events(data.clone(), &relay.node_config).expect("convert").json_pretty_or().print();
 
@@ -131,33 +130,33 @@ async fn debug_events2() -> RgResult<()> {
     //
 
 
-    // let order = hn_pev.orders().get(0).expect("order").clone();
-    // // order.json_pretty_or().print();
-    // let eth = relay.eth_wallet()?;
-    // let mp_eth_addr = key.to_ethereum_address_typed()?;
-    // let dest = order.destination.clone();
-    // let fulfilled_currency = order.fulfilled_currency_amount();
-    // let mut tb = TransactionBuilder::new(&relay.node_config);
-    // tb.with_input_address(&key.address().expect("works"));
-    // tb.with_auto_utxos().await?;
-    //
-    // let orig_orders = hn_pev.orders();
-    // let orders = orig_orders.iter()
-    //     // .filter(|e| e.event_time < cutoff_time)
-    //     .filter(|e| e.destination.currency_or() == SupportedCurrency::Redgold)
-    //     .collect_vec();
-    // for o in orders.clone() {
-    //     tb.with_output(&o.destination, &o.fulfilled_currency_amount());
-    //     if let Some(a) = o.stake_withdrawal_fulfilment_utxo_id.as_ref() {
-    //         tb.with_last_output_stake_withdrawal_fulfillment(a).expect("works");
-    //     } else {
-    //         tb.with_last_output_deposit_swap_fulfillment(o.tx_id_ref.clone().expect("Missing tx_id")).expect("works");
-    //     };
-    // }
-    //
-    // let tx = tb.build().expect("build");
-    // pev.relay = Some(relay.clone());
-    // pev.validate_rdg_swap_fulfillment_transaction(&tx).expect("");
+    let order = hn_pev.orders().get(0).expect("order").clone();
+    // order.json_pretty_or().print();
+    let eth = relay.eth_wallet()?;
+    let mp_eth_addr = key.to_ethereum_address_typed()?;
+    let dest = order.destination.clone();
+    let fulfilled_currency = order.fulfilled_currency_amount();
+    let mut tb = TransactionBuilder::new(&relay.node_config);
+    tb.with_input_address(&key.address().expect("works"));
+    tb.with_auto_utxos().await?;
+
+    let orig_orders = hn_pev.orders();
+    let orders = orig_orders.iter()
+        // .filter(|e| e.event_time < cutoff_time)
+        .filter(|e| e.destination.currency_or() == SupportedCurrency::Redgold)
+        .collect_vec();
+    for o in orders.clone() {
+        tb.with_output(&o.destination, &o.fulfilled_currency_amount());
+        if let Some(a) = o.stake_withdrawal_fulfilment_utxo_id.as_ref() {
+            tb.with_last_output_stake_withdrawal_fulfillment(a).expect("works");
+        } else {
+            tb.with_last_output_deposit_swap_fulfillment(o.tx_id_ref.clone().expect("Missing tx_id")).expect("works");
+        };
+    }
+
+    let tx = tb.build().expect("build");
+    pev.relay = Some(relay.clone());
+    pev.validate_rdg_swap_fulfillment_transaction(&tx).expect("");
 
     //
     // let tx = eth.create_transaction_typed(
