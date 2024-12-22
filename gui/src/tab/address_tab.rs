@@ -4,6 +4,7 @@ use crate::dependencies::gui_depends::GuiDepends;
 use eframe::egui::{Context, Ui};
 use itertools::Itertools;
 use redgold_schema::conf::local_stored_state::SavedAddress;
+use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::ShortString;
 use redgold_schema::structs::SupportedCurrency;
 use crate::components::tables::text_table_advanced;
@@ -17,7 +18,8 @@ pub struct AddressTabState {
     pub related_keysource_input: String,
     pub address_network: SupportedCurrency,
     pub new_address_input: AddressInputBox,
-    pub show_account_name: bool
+    pub show_account_name: bool,
+    pub debug: bool
 }
 
 #[derive(Clone, Debug, Default)]
@@ -37,6 +39,7 @@ impl Default for AddressTabState {
             address_network: SupportedCurrency::Redgold,
             new_address_input: Default::default(),
             show_account_name: false,
+            debug: false,
         }
     }
 }
@@ -52,7 +55,7 @@ impl AddressTabState {
         SavedAddress {
             name: self.address_name.clone(),
             address: self.new_address_input.address.render_string().unwrap(),
-            contact_name: self.contact_name.clone(),
+            contact: self.contact_name.clone(),
             related_keysource: string,
         }
     }
@@ -64,6 +67,8 @@ impl AddressTabState {
         // TODO: Move these to state init;
         self.new_address_input.allow_mode_change = false;
         self.new_address_input.address_input_mode = AddressInputMode::Raw;
+        self.new_address_input.address_box_label = "Address:".to_string();
+        self.new_address_input.show_valid = true;
 
         let mut delta = AddressTabDelta::default();
 
@@ -92,14 +97,35 @@ impl AddressTabState {
                 }
             });
         }
+
+
+
+        let config = g.get_config();
+        let saved = config.local.unwrap_or_default().saved_addresses.unwrap_or_default();
+
+        let is_debug_round = self.debug.clone();
+
+        if self.debug {
+            self.debug = false;
+
+        }
+
         if self.new_address_input.valid {
             if ui.button("Add & Save").clicked() {
                 delta.add_new_address = Some(self.saved_address());
+                self.debug = true;
+                self.new_address = "".to_string();
+                self.new_address_input.reset();
+                self.contact_name = "".to_string();
+                self.address_name = "".to_string();
+                self.related_keysource_input = "".to_string();
+                self.show_new_address = false;
             }
         }
 
-        let saved = g.get_config().local.unwrap_or_default().saved_addresses.unwrap_or_default();
+
         if saved.len() > 0 {
+
             let mut data = vec![vec![
                 "Name".to_string(),
                 "Contact".to_string(),
@@ -109,11 +135,15 @@ impl AddressTabState {
             for s in saved.clone() {
                 let mut row = vec![];
                 row.push(s.name);
-                row.push(s.contact_name);
+                row.push(s.contact);
                 row.push(s.related_keysource.unwrap_or("".to_string()));
                 row.push(s.address);
                 data.push(row);
             }
+            //
+            // if is_debug_round {
+            //     println!("okay saved gt 1 lets show data {:?}", data.clone())
+            // }
             let network = g.get_network().clone();
             let func = move |ui: &mut Ui, row: usize, col: usize, val: &String| {
                 let mut column_idxs = vec![3];
@@ -127,6 +157,7 @@ impl AddressTabState {
             if let Some(id) = event.delete_row_id {
                 let delete = saved.get(id).unwrap().clone();
                 delta.delete_address = Some(delete);
+                self.debug = true;
             }
         }
 
