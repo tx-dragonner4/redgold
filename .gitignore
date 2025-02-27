@@ -69,3 +69,6 @@ monero-wallet-cli.log*
 multisig_info_*
 test_wallet_*
 test_file.csv
+*.wasm
+vue-explorer/src/wasm/redgold_gui.wasm
+wasm_demo/

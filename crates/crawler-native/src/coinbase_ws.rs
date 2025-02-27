@@ -11,12 +11,15 @@ use redgold_schema::observability::errors::Loggable;
 use redgold_schema::{message, ErrorInfoContext, RgResult};
 use serde_json::json;
 use tokio::io::Join;
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
 use url::Url;
 use redgold_common_no_wasm::arc_swap_wrapper::WriteOneReadAll;
 use redgold_crawler::coinbase::ticker_schema::TickerMessage;
-use redgold_schema::structs::{ErrorInfo, SupportedCurrency};
+use redgold_schema::message::PriceTimeV2;
+use redgold_schema::structs::{CurrencyAmount, ErrorInfo, PriceSource, SupportedCurrency};
+use redgold_schema::util::times::current_time_millis;
 use crate::coinbase_ws;
 
 const MAX_TICKER_HISTORY: usize = 1000;
@@ -97,19 +100,47 @@ pub async fn run_coinbase_ws_ticker_batch(
 }
 
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct CoinbaseWsTicker {
     pub latest_messages_all: VecDeque<TickerMessage>,
-    pub latest_price: HashMap<SupportedCurrency, f64>,
-    pub latest_by: HashMap<SupportedCurrency, TickerMessage>
+    pub latest_price: HashMap<SupportedCurrency, (i64, f64)>,
+    pub latest_by: HashMap<SupportedCurrency, TickerMessage>,
+    pub sender: watch::Sender<()>,
+    pub receiver: watch::Receiver<()>
+}
+
+
+impl Default for CoinbaseWsTicker {
+    fn default() -> Self {
+        let (tx, rx) = watch::channel(());
+        Self {
+            latest_messages_all: VecDeque::new(),
+            latest_price: HashMap::new(),
+            latest_by: HashMap::new(),
+            sender: tx,
+            receiver: rx,
+        }
+    }
 }
 
 impl CoinbaseWsTicker {
     fn push_message(&mut self, message: TickerMessage) {
+        self.sender.send(()).ok();
         while self.latest_messages_all.len() >= MAX_TICKER_HISTORY {
             self.latest_messages_all.pop_front();
         }
         self.latest_messages_all.push_back(message);
+    }
+    pub fn latest_price_times(&self) -> Vec<PriceTimeV2> {
+        self.latest_price.iter().map(|(k,(t,v))| {
+            PriceTimeV2 {
+                product_id: Some(k.to_product_id()),
+                price: Some(CurrencyAmount::from_usd_default(v.clone())),
+                quote_currency: Some(SupportedCurrency::Usd.to_currency_id()),
+                time: t.clone(),
+                source: PriceSource::CoinbaseWsTickerBatch as i32,
+            }
+        }).collect()
     }
 }
 
@@ -131,6 +162,7 @@ pub async fn run_decoded_coinbase_ws(ticker: WriteOneReadAll<CoinbaseWsTicker>) 
     let (s,r) = flume::bounded(100_000);
     let runner = tokio::spawn(run_coinbase_ws_ticker_batch(s, None));
     let t2 = ticker.clone();
+
     let decoder = tokio::spawn(async move {
         let t2 = t2;
         r.into_stream().map(|x| Ok::<String, ErrorInfo>(x))
@@ -149,7 +181,9 @@ pub async fn run_decoded_coinbase_ws(ticker: WriteOneReadAll<CoinbaseWsTicker>) 
                                 data.push_message(ticker_message.clone());
                                 data.latest_by.insert(currency, ticker_message.clone());
                                 gauge!(format!("coinbase_ws_ticker_price_{currency_abbr}")).set(p);
-                                data.latest_price.insert(currency, p);
+                                // TODO: Parse time from message
+                                let t = current_time_millis();
+                                data.latest_price.insert(currency, (t,p));
                                 t2.write(data);
                             }
                         }

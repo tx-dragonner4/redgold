@@ -19,7 +19,7 @@ use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::observability::errors::Loggable;
 use redgold_schema::{ErrorInfoContext, RgResult, SafeOption};
-use redgold_schema::structs::{Address, AddressDescriptor, ErrorInfo, MoneroMultisigFormationRequest, PartyId, PublicKey, Weighting};
+use redgold_schema::structs::{Address, AddressDescriptor, CurrencyAmount, ErrorInfo, MoneroMultisigFormationRequest, PartyId, PublicKey, Weighting};
 use redgold_schema::util::times::current_time_millis;
 use tokio::time::Instant;
 use redgold_common_no_wasm::readers_writers::FileUtils;
@@ -63,20 +63,32 @@ pub struct MoneroWalletSyncWriter<B: PeerBroadcast + 'static> {
 }
 
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum MoneroWalletMessageType {
-    Formation,
-    Transfer
+
+
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct MoneroTransfer {
+    pub destination_amounts: Vec<(Address, CurrencyAmount)>,
+    pub self_proposer: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
+pub enum MoneroWalletMessageType {
+    #[default]
+    Formation,
+    Transfer(MoneroTransfer)
+}
+
+#[derive(Clone, Debug, PartialEq, Default)]
 pub enum MoneroWalletMessage {
     // This is the first step, the proposer starts the operation internally
     InternalCreateMultisigAsProposer,
     // Next, the potential party members must initialize the next step of the operation
     HandleNextStageRequest,
     // Return cached transactions (done via periodic updates)
-    InternalGetTransactions
+    InternalGetTransactions,
+    // Default
+    #[default]
+    EnforceReady
 }
 
 // This is the internal request type
@@ -133,17 +145,26 @@ impl MoneroInstanceSecretData {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct MoneroTransactionInfo {
     pub tx: Vec<MoneroCliHistoryTransaction>,
     pub last_updated: i64
 }
-#[derive(Clone, Debug)]
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct MoneroTransferResponse {
+    pub tx_id: Option<String>,
+    pub tx_hex: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum MoneroWalletResponse {
     PeerCreate(String),
     InstanceCreated(MoneroInstanceSecretData),
     // This also attempts to refresh the transactions if possible.
-    Transactions(MoneroTransactionInfo)
+    Transactions(MoneroTransactionInfo),
+    Transfer(MoneroTransferResponse),
+    Ready
 }
 
 #[async_trait]

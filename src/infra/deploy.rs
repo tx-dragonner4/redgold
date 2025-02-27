@@ -176,7 +176,7 @@ pub async fn deploy_redgold<T: SSHOrCommandLike>(
     let compose_str = r.redgold_docker_compose;
     let port = network.default_port_offset();
 
-    let all_open_ports = vec![-1, 0, 1, 4, 5, 6].iter().map(|p| ((port as i64) + p) as u16)
+    let all_open_ports = vec![-1, 0, 1, 4, 5, 6, 7].iter().map(|p| ((port as i64) + p) as u16)
         .collect_vec();
 
     if is_local {
@@ -299,7 +299,7 @@ pub async fn deploy_redgold<T: SSHOrCommandLike>(
 
     if !disable_system {
         // TODO: Lol not this
-        let port_range: Vec<i64> = vec![-1, 0, 1, 4, 5, 6];
+        let port_range: Vec<i64> = all_open_ports.iter().map(|p| *p as i64).collect();
         for port_i in port_range {
             let port_o = (port as i64) + port_i;
             ssh.exes(format!("sudo ufw allow proto tcp from any to any port {}", port_o), p).await?;

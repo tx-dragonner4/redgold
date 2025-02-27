@@ -60,6 +60,23 @@ impl MoneroWalletDiskFiles {
 
 impl MoneroWalletCli {
 
+    /*
+    NOTE: the following string can be used to recover access to your wallet. Write them down and store them somewhere safe and secure. Please do not store them in your email or on file storage services outside of your immediate control.
+
+    longhexstringhere
+     */
+    pub async fn seed(&self) -> RgResult<String> {
+        self.write("seed").await?;
+        let out = self.try_read_expect("NOTE: the following string can be used to recover access to your wallet. Write them down and store them somewhere safe and secure. Please do not store them in your email or on file storage services outside of your immediate control."
+        ).await?;
+        let split = out.split('\n')
+            .map(|line| line.trim())
+            .filter(|line| !line.is_empty())
+            .max_by_key(|line| line.len())
+            .ok_msg("Missing seed")?;
+        Ok(split.to_string())
+    }
+
     pub fn destroy(&self) -> RgResult<()> {
         self.terminate_threads_s.send_rg_err(())
     }
@@ -273,6 +290,14 @@ signature file saved to: monero_tx_proof
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
         Ok(all)
+    }
+
+    pub async fn try_read_extended(&self, extended_timeout_secs: u64) -> RgResult<String> {
+        let original_timeout = self.timeout;
+        let mut cli = self.clone();
+        cli.timeout = Duration::from_secs(extended_timeout_secs);
+        let result = cli.try_read().await;
+        result
     }
 
     pub async fn write(&self, cmd: impl Into<String>) -> RgResult<()> {

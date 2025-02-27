@@ -1,6 +1,13 @@
 {
   "includes": ["src/proto"],
-  "files": ["src/proto/structs.proto", "src/proto/execution.proto", "src/proto/airgap.proto", "src/proto/parties.proto", "src/proto/message.proto"],
+  "files": [
+    "src/proto/structs.proto", 
+    "src/proto/execution.proto", 
+    "src/proto/airgap.proto", 
+    "src/proto/parties.proto", 
+    "src/proto/message.proto",
+    "src/proto/external.proto"
+  ],
   "output": "build",
   "opts": [
     {
@@ -8,6 +15,18 @@
       "description": "serde support for message",
       "attr": "#[serde_with::serde_as]\n#[derive(serde::Serialize, serde::Deserialize, Eq, std::hash::Hash)]",
       "paths": [
+        "transact.EnrichedTransaction",
+        "external.ExternalAddressEvent.event",
+        "external.ExternalAddressEvent",
+        "external.ExternalTransaction",
+        "external.ExternalInput",
+        "external.ExternalOutput",
+        "structs.ExternalTransactionId",
+        "message.PriceTimeV2",
+        "message.Prices",
+        "message.Subscribe",
+        "message.EventNotify",
+        "message.EventNotify.event",
         "message.GetPartyMetadataRequest",
         "message.ExtendedNodeMetadataRequest",
         "message.ExtendedNodeMetadataResponse",
@@ -76,7 +95,6 @@
         "structs.GenericTypedValue",
         "structs.SchemaDef",
         "structs.StakeWithdrawal",
-        "structs.ExternalTransactionId",
         "structs.StakeRequest",
         "structs.LiquidityRange",
         "structs.StakeDeposit",
@@ -210,6 +228,8 @@
       "attr": "#[derive(serde::Serialize, serde::Deserialize, strum_macros::EnumString, strum_macros::EnumIter)]",
       "paths": [
         "structs.TransportBackend",
+        "external.ExternalNetwork",
+        "transact.TransactionStatus",
         "structs.PowProofType",
         "structs.PartyPurpose",
         "structs.PriceSource",
@@ -236,6 +256,14 @@
         "structs.LocalShareType",
         "parties.PartyState",
         "structs.SupportedCurrency"
+      ]
+    },
+    {
+      "scope": "type",
+      "description": "Hash for oneof enum",
+      "attr": "#[derive(serde::Serialize, serde::Deserialize, std::hash::Hash, std::cmp::Eq)]\n#[serde_with::serde_as]",
+      "paths": [
+        
       ]
     },
     {
@@ -276,6 +304,7 @@
         "structs.CurrencyAmount.currency",
         "structs.CurrencyAmount.string_amount",
         "message.Request.batch_transaction_resolve_request",
+        "message.Request.subscribe",
         "structs.Input.floating_utxo_id",
         "structs.TransportInfo.external_ipv6",
         "structs.Input.input_type",

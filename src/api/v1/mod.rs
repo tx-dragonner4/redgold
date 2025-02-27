@@ -1,10 +1,11 @@
+use std::collections::{HashMap, HashSet};
 use crate::api::explorer::handle_address_info;
 use crate::api::explorer::server::{extract_ip, process_origin};
-use crate::api::hash_query::get_address_info;
+use crate::api::hash_query::{get_address_info, get_address_info_public_key};
 use crate::api::warp_helpers::as_warp_json_response;
 use crate::core::relay::Relay;
 use async_trait::async_trait;
-use futures::TryFutureExt;
+use futures::{SinkExt, StreamExt, TryFutureExt};
 use itertools::Itertools;
 use redgold_gui::tab::transact::swap::{SwapState, UserSwapInfoRow};
 use redgold_keys::address_support::AddressSupport;
@@ -13,17 +14,28 @@ use redgold_keys::public_key_parse_support::PublicKeyParseSupport;
 use redgold_schema::explorer::DetailedAddress;
 use redgold_schema::party::search_events::PartyEventSearch;
 use redgold_schema::proto_serde::ProtoSerde;
-use redgold_schema::structs::{CurrencyAmount, SupportedCurrency};
-use redgold_schema::message::Request;
-use redgold_schema::{RgResult, SafeOption};
+use redgold_schema::structs::{Address, CurrencyAmount, Hash, SupportedCurrency};
+use redgold_schema::message::{event_notify, EventNotify, Request, Response};
+use redgold_schema::{message, ErrorInfoContext, RgResult, SafeOption};
 use serde::{Deserialize, Serialize};
 use sha3::digest::generic_array::functional::FunctionalSequence;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use flume::Sender;
+use futures::stream::SplitSink;
+use tokio::sync::Mutex;
 use warp::reply::Json;
 use warp::{Filter, Rejection};
-
+use warp::ws::{Message, WebSocket};
+use redgold_schema::errors::into_error::ToErrorInfo;
+use redgold_schema::external::ExternalAddressEvent;
+use redgold_schema::helpers::easy_json::{EasyJson, EasyJsonDeser};
+use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
+use redgold_schema::message::event_notify::Event;
+use redgold_schema::observability::errors::Loggable;
+use redgold_schema::transact::{EnrichedTransaction, TransactionStatus};
+use crate::core::transact::tx_writer::TxWriterMessage;
 
 #[derive(Clone)]
 pub struct ApiData {
@@ -279,6 +291,27 @@ pub fn v1_api_routes(r: Arc<Relay>) -> impl Filter<Extract = (impl warp::Reply +
             public_swap_lookup(api_data).await
         });
 
+    let c = r.clone();
+    let ws_route = warp::ws()
+        .and(warp::path("v1"))
+        .and(warp::path("ws"))
+        .and(warp::addr::remote())
+        .and(extract_ip())
+        .map(move |ws: warp::ws::Ws, remote: Option<SocketAddr>, ip_header: Option<String>| {
+            let origin = process_origin(remote, ip_header, c.node_config.allowed_proxy_origins());
+            let api = ApiData{
+                relay: c.clone(),
+                origin_ip: origin,
+                param: None,
+                param2: None,
+                request: None,
+            };
+            ws.on_upgrade(move |socket| handle_connection(socket, api))
+        });
+        // .and_then_as(move |api_data: ApiData| async move {
+        //     public_swap_lookup(api_data).await
+        // });
+
 
     hello
         .or(table_sizes)
@@ -291,6 +324,118 @@ pub fn v1_api_routes(r: Arc<Relay>) -> impl Filter<Extract = (impl warp::Reply +
         .or(explorer_public_address)
         .or(public_swap)
         .or(gui_init)
+        .or(ws_route)
+}
+
+
+pub fn decode_message(msg: Message) -> RgResult<Request> {
+    if msg.is_text() {
+        Ok(msg.to_str().map_err(|e| "to str failure".to_error_info())?.json_from()?)
+    } else if msg.is_binary() {
+        Request::proto_deserialize(msg.as_bytes().to_vec())
+    } else if msg.is_ping() || msg.is_pong() {
+        Ok(Request::default())
+    } else if msg.is_close() {
+        "Closed".to_error()
+    } else {
+        "Error decoding message".to_error()
+    }
+}
+
+pub async fn handle_connection(
+    ws: WebSocket,
+    api: ApiData,
+) {
+    handle_connection_inner(ws, api).await.log_error().ok();
+}
+
+pub async fn send_ws_event(
+    ws_tx: &mut SplitSink<WebSocket, Message>,
+    request: Request,
+    binary: bool
+) -> RgResult<()> {
+    let r = if binary {
+        Message::binary(request.proto_serialize())
+    } else {
+        Message::text(request.json_or())
+    };
+    ws_tx.send(r).await.error_info("Send failure")
+}
+
+
+pub async fn send_ws_event_notify(
+    ws_tx: &mut SplitSink<WebSocket, Message>,
+    request: Event,
+    binary: bool
+) -> RgResult<()> {
+    let mut req = Request::default();
+    let mut en = EventNotify::default();
+    en.event = Some(request);
+    req.event_notify = Some(en);
+    send_ws_event(ws_tx, req, binary).await
+}
+
+pub async fn handle_connection_inner(
+    ws: WebSocket,
+    api: ApiData,
+) -> RgResult<()> {
+    let (mut ws_tx, mut ws_rx) = ws.split();
+    let ticker = api.relay.coinbase_ticker.read();
+    let mut transactions = api.relay.tx_writer.receiver.clone().stream();
+    let mut ticker_watch = ticker.receiver.clone();
+    let mut sub_last = None;
+    let mut all_sub_addrs: HashSet<Address> = HashSet::new();
+
+    loop {
+        tokio::select! {
+            Some(msg) = ws_rx.next() => {
+                let msg = msg.error_info("Message")?;
+                let msg = decode_message(msg)?;
+                let sub = msg.subscribe.ok_msg("Subscribe")?;
+                let sub_changed = sub_last.map(|s| s != sub).unwrap_or(true);
+                if sub_changed {
+                    all_sub_addrs.clear();
+                    for s in sub.public_keys.iter() {
+                        all_sub_addrs.extend(s.to_all_addresses_for_network(&api.relay.node_config.network)?);
+                        let ai = get_address_info_public_key(&api.relay, s, None, None).await?;
+                        send_ws_event_notify(&mut ws_tx, Event::AddressInfo(ai), true).await?;
+                    }
+                    for a in sub.addresses.iter() {
+                        all_sub_addrs.insert(a.clone());
+                        let ai = get_address_info(&api.relay, None, None, a).await?;
+                        send_ws_event_notify(&mut ws_tx, Event::AddressInfo(ai), true).await?;
+                    }
+                }
+            }
+            Ok(_) = ticker_watch.changed() => {
+                let ticker_val = ticker
+                .latest_price_times();
+                let mut prices = message::Prices::default();
+                prices.prices = ticker_val.clone();
+                send_ws_event_notify(&mut ws_tx, Event::PriceTime(prices), true).await?;
+            }
+            Some(tx_writing) = transactions.next() => {
+                match tx_writing {
+                    TxWriterMessage::WriteTransaction(t) => {
+                        if all_sub_addrs.iter().any(|a| t.transaction.has_relation_to_address(a)) {
+                            let mut et = EnrichedTransaction::default();
+                            et.transaction = Some(t.transaction.clone());
+                            et.proofs = api.relay.ds.observation.select_observation_edge(&t.transaction.hash_or())?;
+                            et.rejection_reason = t.rejection_reason.clone();
+                            let status = if t.rejection_reason.is_some() {
+                                TransactionStatus::TransactionRejected
+                            } else {
+                                TransactionStatus::TransactionAccepted
+                            }
+                            et.set_status(status);
+                            send_ws_event_notify(&mut ws_tx, Event::Transaction(et), true).await?;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 
 }
 

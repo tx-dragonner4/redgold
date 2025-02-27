@@ -845,6 +845,11 @@ impl Transaction {
             .is_some()
     }
 
+    pub fn has_relation_to_address(&self, a: &Address) -> bool {
+        self.input_address_descriptor_address_or_public_key().contains(a) ||
+            self.output_address_amounts_opt().map(|(addr, _)| addr).any(|addr| addr == a)
+    }
+
     pub fn is_outgoing(&self) -> bool {
         self.has_input_address_as_output_address()
     }

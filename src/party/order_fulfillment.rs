@@ -234,6 +234,7 @@ impl<T> PartyWatcher<T> where T: ExternalNetworkResources + Send {
                             for (dest, amt, o) in o {
                                 let result = self.external_network_resources
                                     .execute_external_multisig_send(
+                                        key,
                                         vec![(dest.clone(), amt.clone())], &amm_addr,
                                         &peers,
                                         &self.relay,

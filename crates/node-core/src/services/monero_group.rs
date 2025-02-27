@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use metrics::gauge;
 use redgold_common::external_resources::PeerBroadcast;
 use redgold_common::flume_send_help::SendErrorInfo;
 use redgold_data::data_store::DataStore;
@@ -169,9 +170,17 @@ impl<B> WalletThread<B> where B: PeerBroadcast + 'static {
                     self.peer_initial_formation_handler(&message).await
                 }
                 MoneroWalletMessage::InternalGetTransactions => {"err".to_error()}
+                MoneroWalletMessage::EnforceReady => {
+                    "Not ready".to_error()?
+                }
             }
         } else {
             let mut live_wallet = self.live_wallet.clone().unwrap();
+            let party = live_wallet.data.raw_monero_output_address.clone();
+            if let Ok(b) = live_wallet.cli.out_of_sync().await {
+                let value = if !b { 1.0 } else { 0.0 };
+                gauge!("redgold_monero_wallet_sync", "party" => party).set(value);
+            }
             match message.message {
                 MoneroWalletMessage::InternalCreateMultisigAsProposer => {
                     "legit error, shouldn't happen".to_error()
@@ -186,6 +195,10 @@ impl<B> WalletThread<B> where B: PeerBroadcast + 'static {
                 }
                 MoneroWalletMessage::InternalGetTransactions => {
                     live_wallet.get_transactions().await
+                }
+                MoneroWalletMessage::EnforceReady => {
+                    self.live_wallet.as_mut().unwrap().stage = MultisigStage::Ready;
+                    Ok(MoneroWalletResponse::Ready)
                 }
             }
         };

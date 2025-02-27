@@ -45,6 +45,7 @@ use redgold_keys::solana::derive_solana::SolanaWordPassExt;
 use redgold_keys::solana::wallet::SolanaNetwork;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_node_core::services::monero::{MoneroSyncInteraction, MoneroWalletMessage, MoneroWalletMessageType, MoneroWalletResponse};
+use redgold_node_core::services::monero_multisig::initiate_monero_multisig_transfer;
 use redgold_rpc_integ::examples::example::dev_ci_kp;
 use redgold_schema::hash::ToHashed;
 use redgold_schema::keys::words_pass::WordsPass;
@@ -203,6 +204,7 @@ impl ExternalNetworkResources for ExternalNetworkResourcesImpl {
 
     async fn execute_external_multisig_send<B: PeerBroadcast>(
         &self,
+        proposer_key: &PublicKey,
         destination_amounts: Vec<(Address, CurrencyAmount)>,
         party_address: &Address,
         peer_pks: &Vec<PublicKey>,
@@ -270,6 +272,18 @@ impl ExternalNetworkResources for ExternalNetworkResourcesImpl {
                 all.extend(fixed);
 
                 w1.execute_safe_transaction(&party_address, &destination, &amount, all, tx_hash).await?
+            }
+            SupportedCurrency::Monero => {
+                initiate_monero_multisig_transfer(
+                    self.relay.safe_get_msg("Missing relay")?.monero_wallet_messages.sender.clone(),
+                    destination_amounts,
+                    &party_address,
+                    &peer_pks,
+                    broadcast,
+                    threshold,
+                    &self.self_public,
+                    proposer_key
+                ).await?.identifier
             }
             _ => Err(error_info("Unsupported currency for multisig"))?
     };
@@ -1011,6 +1025,7 @@ impl ExternalNetworkResources for MockExternalResources {
 
     async fn execute_external_multisig_send<B: PeerBroadcast>(
         &self,
+        proposer_key: &PublicKey,
         destination_amounts: Vec<(Address, CurrencyAmount)>,
         party_address: &Address,
         peer_pks: &Vec<PublicKey>,

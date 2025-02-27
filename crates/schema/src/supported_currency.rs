@@ -1,6 +1,6 @@
 use crate::errors::into_error::ToErrorInfo;
 use crate::observability::errors::EnhanceErrorInfo;
-use crate::structs::{CurrencyId, ErrorInfo, SupportedCurrency};
+use crate::structs::{CurrencyId, ErrorInfo, ProductId, SupportedCurrency};
 use strum::IntoEnumIterator;
 
 
@@ -110,6 +110,12 @@ impl SupportedCurrency {
         let mut cid = CurrencyId::default();
         cid.set_supported_currency(self.clone());
         cid
+    }
+
+    pub fn to_product_id(&self) -> ProductId {
+        let mut pid = ProductId::default();
+        pid.currency_id = Some(self.to_currency_id());
+        pid
     }
 
     pub fn only_one_destination_per_tx(&self) -> bool {

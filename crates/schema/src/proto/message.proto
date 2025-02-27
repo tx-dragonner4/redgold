@@ -3,7 +3,34 @@ package message;
 
 import "structs.proto";
 import "parties.proto";
+import "transact.proto";
 
+// New Subscribe message type for subscription requests
+message Subscribe {
+  optional bool is_ui = 1;
+  repeated structs.PublicKey public_keys = 2;
+  repeated structs.Address addresses = 3;
+}
+
+message PriceTimeV2 {
+  structs.ProductId product_id = 1;
+  structs.CurrencyAmount price = 2;
+  structs.CurrencyId quote_currency = 3;
+  int64 time = 4;
+  structs.PriceSource source = 5;
+}
+
+message Prices {
+  repeated PriceTimeV2 prices = 1;
+}
+
+message EventNotify {
+  oneof event {
+    transact.EnrichedTransaction transaction = 1;
+    structs.AddressInfo address_info = 2;
+    Prices price_time = 3;
+  }
+}
 
 message Request {
   structs.GossipTransactionRequest gossip_transaction_request = 1;
@@ -54,7 +81,21 @@ message Request {
   GetPartyMetadataRequest get_party_metadata_request = 47;
   ExtendedNodeMetadataRequest extended_node_metadata_request = 48;
   optional int64 request_client_timeout_millis = 49;
+  Subscribe subscribe = 50;
+  EventNotify event_notify = 51;
+  // MoneroMultisigTransferRequest monero_multisig_transfer_request = 50;
 }
+
+
+
+// message ExternalOutput {
+//  structs.CurrencyAmount currency_amount = 1;
+//  structs.Address destination = 2;
+// }
+
+// message MoneroMultisigTransferRequest {
+//   repeated ExternalOutput outputs = 1;
+// }
 
 message ExtendedNodeMetadataRequest {
 

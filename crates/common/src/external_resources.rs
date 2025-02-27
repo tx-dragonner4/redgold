@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 #[async_trait]
 pub trait PeerBroadcast where Self: Sync + Clone + Send {
     async fn broadcast(&self, peers: &Vec<PublicKey>, request: Request) -> RgResult<Vec<RgResult<Response>>>;
+    async fn peer_send(&self, peer: &PublicKey, request: Request) -> RgResult<Response>;
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -58,6 +59,7 @@ pub trait ExternalNetworkResources where Self : Send + Clone + Sync {
     ) -> RgResult<MultisigResponse>;
     async fn execute_external_multisig_send<B: PeerBroadcast>(
         &self,
+        proposer_key: &PublicKey,
         destination_amounts: Vec<(Address, CurrencyAmount)>,
         party_address: &Address,
         peer_pks: &Vec<PublicKey>,

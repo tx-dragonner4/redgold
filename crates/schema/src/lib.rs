@@ -41,6 +41,15 @@ pub mod message {
     include!(concat!(env!("OUT_DIR"), "/message.rs"));
 }
 
+pub mod external {
+    include!(concat!(env!("OUT_DIR"), "/external.rs"));
+}
+
+pub mod transact {
+    include!(concat!(env!("OUT_DIR"), "/transact.rs"));
+}
+
+
 pub mod address;
 pub mod hash;
 pub mod block;

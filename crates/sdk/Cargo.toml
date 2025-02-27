@@ -21,4 +21,4 @@ redgold-schema = {workspace = true }
 #redgold-schema = {workspace = true, features = []}
 
 [lib]
-crate_type = ["cdylib"]
+crate-type = ["cdylib"]

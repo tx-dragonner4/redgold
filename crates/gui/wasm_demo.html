@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Redgold WASM Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        input {
+            padding: 8px;
+            width: 150px;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .error {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <h1>Redgold WASM Function Demo</h1>
+    
+    <div class="container">
+        <p>This demo shows how to use the WebAssembly exported functions from the Redgold GUI crate.</p>
+        
+        <div>
+            <label for="num1">First Number:</label>
+            <input type="number" id="num1" value="5">
+        </div>
+        
+        <div>
+            <label for="num2">Second Number:</label>
+            <input type="number" id="num2" value="7">
+        </div>
+        
+        <button id="calculate">Calculate Sum</button>
+        
+        <div id="result">Result will appear here</div>
+    </div>
+
+    <script type="module">
+        // Dynamic import of the WASM module
+        async function init() {
+            try {
+                // Path to your wasm JS binding file
+                // This assumes you've run the wasm-bindgen command and have generated the JS bindings
+                const redgoldModule = await import('./redgold_gui.js');
+                
+                // Initialize the WASM module
+                await redgoldModule.default();
+                
+                // Set up the button click handler
+                document.getElementById('calculate').addEventListener('click', function() {
+                    const num1 = BigInt(document.getElementById('num1').value || 0);
+                    const num2 = BigInt(document.getElementById('num2').value || 0);
+                    
+                    try {
+                        // Call the add function from the WASM module
+                        const sum = redgoldModule.add(num1, num2);
+                        document.getElementById('result').textContent = `Sum: ${sum}`;
+                        document.getElementById('result').className = '';
+                    } catch (error) {
+                        console.error('Error calling WASM function:', error);
+                        document.getElementById('result').textContent = `Error: ${error.message}`;
+                        document.getElementById('result').className = 'error';
+                    }
+                });
+                
+                console.log('WASM module initialized successfully');
+            } catch (error) {
+                console.error('Failed to load WASM module:', error);
+                document.getElementById('result').textContent = `Failed to load WASM module: ${error.message}`;
+                document.getElementById('result').className = 'error';
+            }
+        }
+        
+        // Initialize the application
+        init();
+    </script>
+</body>
+</html> 

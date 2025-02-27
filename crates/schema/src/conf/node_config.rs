@@ -579,6 +579,9 @@ impl NodeConfig {
     pub fn explorer_port(&self) -> u16 {
         self.port_offset + 6
     }
+    pub fn ws_port(&self) -> u16 {
+        self.port_offset + 7
+    }
 
     pub fn default() -> Self {
         Self {

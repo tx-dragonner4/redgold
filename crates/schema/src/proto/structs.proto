@@ -1048,6 +1048,7 @@ message MultisigRequest {
   CurrencyAmount amount = 6;
   PublicKey proposer_party_key = 7;
   Address mp_address = 8;
+  repeated string peer_strings = 9;
 }
 
 message MoneroMultisigFormationRequest {
@@ -1612,6 +1613,7 @@ message PartyData {
 
 enum PriceSource {
   OkxMinute = 0;
+  CoinbaseWsTickerBatch = 1;
 }
 
 message PriceTime {

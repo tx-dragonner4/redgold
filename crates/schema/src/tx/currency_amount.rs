@@ -177,6 +177,13 @@ impl CurrencyAmount {
         a.amount = amount;
         a
     }
+
+    pub fn from_usd_default(amount: f64) -> Self {
+        let mut a = Self::default();
+        a.amount = (amount * DECIMAL_MULTIPLIER as f64) as i64;
+        a.currency = Some(SupportedCurrency::Usd as i32);
+        a
+    }
     pub fn from_currency(amount: i64, supported_currency: SupportedCurrency) -> Self {
         let mut a = Self::default();
         a.amount = amount;

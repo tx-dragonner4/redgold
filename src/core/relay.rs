@@ -213,7 +213,6 @@ pub struct Relay {
     pub eth_daq: EthDaq,
     pub monero_wallet_messages: Channel<MoneroSyncInteraction>,
     pub coinbase_ticker: WriteOneReadAll<CoinbaseWsTicker>,
-    // pub latest_prices: Arc<Mutex<HashMap<SupportedCurrency, f64>>>,
 }
 
 impl Relay {
@@ -1323,5 +1322,9 @@ impl PeerBroadcast for Relay {
                 .and_then(|r| r.with_error_info())
             ).collect_vec();
         Ok(result)
+    }
+
+    async fn peer_send(&self, peer: &PublicKey, request: Request) -> RgResult<Response> {
+        self.send_message_await_response(request, peer.clone(), None).await
     }
 }

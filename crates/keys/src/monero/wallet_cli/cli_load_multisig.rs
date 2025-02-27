@@ -19,7 +19,7 @@ async fn test_load_ms_wallet() {
     let mut words = vec![ci1.clone()];
     let addr = "http://server:18089";
 
-    let path = home_dir().unwrap().join("test_wallet_2of3_0");
+    let path = home_dir().unwrap().join("test_wallet_1");
 
     let cli = MoneroWalletCli::open_existing_wallet(
         addr,
@@ -27,7 +27,8 @@ async fn test_load_ms_wallet() {
         None::<String>
     ).await.unwrap();
 
-    println!("Balance: {:?}", cli.balance().await.unwrap());
+    println!("seed {}", cli.seed().await.unwrap());
+    // println!("Balance: {:?}", cli.balance().await.unwrap());
     // 46AYBkASoYPENtzG1A6fpVQooVkxoXJokJuz1MZzMzVK4XfhULjDEVB8UGpfHhFpgXBkBbUeRdKEZJArLJqR3ZF3UNyJYFr
 
     // cli.help_all().await.unwrap().print();

@@ -6,6 +6,7 @@ pub mod node_wrapper;
 pub mod monero_multisig_e2e_testing;
 pub mod wallet_cli;
 pub mod tx_verify;
+pub mod decode_tx;
 // monero faucet
 // https://community.rino.io/faucet/testnet/
 

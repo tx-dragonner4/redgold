@@ -16,7 +16,7 @@ use redgold_schema::party::address_event::AddressEvent::External;
 use redgold_schema::structs::{Address, CurrencyAmount, SupportedCurrency};
 use redgold_schema::tx::external_tx::ExternalTimedTransaction;
 
-#[derive(Debug, Deserialize, Serialize, Clone, Default)]
+#[derive(Debug, Deserialize, Serialize, Clone, Default, PartialEq)]
 pub struct MoneroCliHistoryTransaction {
     block: u64,
     direction: String,
