@@ -6,7 +6,9 @@ export default createStore({
         btcExchangeRate: 30000.0, // Default value
         ethExchangeRate: 2000.0, // Default value
         wasm: null, // WASM module instance
-        wasmError: null // Any WASM loading errors
+        wasmError: null, // Any WASM loading errors
+        walletConnected: false, // Whether a wallet is connected
+        walletSkipped: false // Whether the user skipped wallet connection
     },
     getters: {
         // Getter for btcExchangeRate
@@ -21,6 +23,15 @@ export default createStore({
         },
         getWasmError: (state) => {
             return state.wasmError;
+        },
+        isWalletConnected: (state) => {
+            return state.walletConnected;
+        },
+        isWalletSkipped: (state) => {
+            return state.walletSkipped;
+        },
+        shouldShowWalletConnect: (state) => {
+            return !state.walletConnected && !state.walletSkipped;
         }
     },
     mutations: {
@@ -38,6 +49,15 @@ export default createStore({
         setWasmError(state, error) {
             state.wasmError = error;
             state.wasm = null;
+        },
+        setWalletConnected(state, isConnected) {
+            state.walletConnected = isConnected;
+            if (isConnected) {
+                state.walletSkipped = false;
+            }
+        },
+        setWalletSkipped(state, isSkipped) {
+            state.walletSkipped = isSkipped;
         }
     },
     actions: {

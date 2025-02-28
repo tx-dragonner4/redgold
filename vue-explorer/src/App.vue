@@ -1,7 +1,7 @@
 <template>
   <div id="app">
     <!-- <img alt="Vue logo" src="./assets/logo.png"> -->
-    <div class="header-container">
+    <div class="header-container" v-if="!isAppRoute">
       <HeaderBox />
     </div>
     <router-view></router-view>
@@ -17,6 +17,28 @@ export default {
   components: {
     HeaderBox,
   },
+  computed: {
+    isAppRoute() {
+      return this.$route.path.startsWith('/app');
+    }
+  },
+  watch: {
+    $route() {
+      this.updateTitle();
+    }
+  },
+  methods: {
+    updateTitle() {
+      if (this.$route.path.startsWith('/app')) {
+        document.title = 'Redgold App';
+      } else {
+        document.title = 'Redgold Explorer';
+      }
+    }
+  },
+  mounted() {
+    this.updateTitle();
+  }
 }
 </script>
 
@@ -29,14 +51,16 @@ $medium-grey: #191a19;
 html {
   background-color: $body-bg;
   height: 100%; /* Set the HTML height to 100% */
+  overflow-x: hidden; /* Prevent horizontal scrollbar */
 }
 
 body {
   color: $body-color;
   margin: 0; /* Remove default margin */
-  min-height: 100%; /* Set the body min-height to 100% */
+  height: 100%; /* Changed from min-height to fixed height */
   display: flex; /* Use flexbox layout */
   flex-direction: column; /* Arrange elements in a column */
+  overflow-x: hidden; /* Prevent horizontal scrollbar */
 }
 
 #app {
@@ -46,6 +70,8 @@ body {
   flex-grow: 1; /* Grow to fill the remaining vertical space */
   background-color: $body-bg;
   color: $body-color;
+  height: 100%; /* Ensure app takes full height */
+  overflow: hidden; /* Prevent scrollbars */
 }
 
 .header-container {

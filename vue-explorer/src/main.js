@@ -12,6 +12,10 @@ import HashDetails from "./components/HashDetails.vue";
 import store from './store';
 import FaucetRequest from "@/components/FaucetRequest.vue";
 import PoolParties from "@/components/PoolParties.vue"; // Assuming store.js is in the root directory alongside main.js
+import AppLayout from './layouts/AppLayout.vue';
+import AppScreen from './components/AppScreen.vue';
+import PortfolioDetails from './components/PortfolioDetails.vue';
+import WalletConnectScreen from './components/WalletConnectScreen.vue';
 
 // Define routes
 const routes = [
@@ -19,6 +23,27 @@ const routes = [
     { path: '/', component: Dashboard},
     { path: '/faucet', component: FaucetRequest},
     { path: '/parties', component: PoolParties},
+    { 
+        path: '/app', 
+        component: AppLayout,
+        children: [
+            { 
+                path: '', 
+                component: AppScreen,
+                beforeEnter: (to, from, next) => {
+                    // Check if wallet is connected or skipped
+                    if (store.getters.shouldShowWalletConnect) {
+                        next('/app/connect');
+                    } else {
+                        next();
+                    }
+                }
+            },
+            { path: 'connect', component: WalletConnectScreen },
+            { path: 'portfolio/:id', component: PortfolioDetails },
+            // Add more app-specific routes here as needed
+        ]
+    }
 ]
 
 // Create router
@@ -33,12 +58,17 @@ const app = createApp(App)
 // Initialize WASM before mounting the app
 const initializeWasm = async () => {
     try {
-        // const { initWasm } = await import('./wasm/test');
-        // const { testConstant, wasm } = await initWasm();
-        // console.log('WASM Test:', testConstant);
-        // // Make wasm instance available globally and in store
-        // window.redgoldWasm = wasm;
-        // store.state.wasm = wasm;
+        // Commented out WASM initialization for now
+        // Will be uncommented when WASM module is ready
+        /*
+        const { initWasm } = await import('./wasm/test');
+        const { testConstant, wasm } = await initWasm();
+        console.log('WASM Test:', testConstant);
+        // Make wasm instance available globally and in store
+        window.redgoldWasm = wasm;
+        store.state.wasm = wasm;
+        */
+        
         // Mount app after WASM is loaded
         app.use(router)
         app.use(store)

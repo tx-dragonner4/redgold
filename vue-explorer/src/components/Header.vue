@@ -1,6 +1,6 @@
 <template>
-  <div class="container-fluid">
-    <nav class="navbar custom-navbar">
+  <div class="container-fluid header-container">
+    <nav class="navbar custom-navbar py-1">
       <div class="navbar-container">
         <a class="navbar-brand brand" href="/">
           <img :src="require('@/assets/logo.png')" alt="Logo" class="logo">
@@ -51,14 +51,14 @@
 <!--        </li>-->
 <!--      </ul>-->
     </nav>
-    <div class="row no-gutters">
+    <div class="row no-gutters mt-0 mb-0">
       <!-- Buffer div -->
       <div class="col-1"></div>
 
       <!-- Main content div -->
       <div class="col-10">
 
-        <div class="hash-container">
+        <div class="hash-container py-0">
           <div>Top Party: {{ topPartyKey ? '' : 'loading...' }}</div>
           <HashLink v-if="topPartyKey !== ''" :data="topPartyKey" :shorten=false />
 <!--          <div>{{ rgdBtcStr }} RDG/BTC</div>-->
@@ -70,8 +70,8 @@
 
 
         <!-- Search bar -->
-        <div class="jumbotron search-bar py-4">
-          <h5 class="text-light">Enter hash search query:</h5>
+        <div class="search-bar py-1">
+          <h6 class="text-light mb-1">Enter hash search query:</h6>
           <form class="d-flex align-items-center" :action="'/hash/' + searchValue" method="get">
 <!--            <label for="inline-form-input-name" class="sr-only">Search</label>-->
             <input v-model="searchValue" id="inline-form-input-name" class="form-control mr-2 search-input" type="text" placeholder="Query hash...">
@@ -143,14 +143,21 @@ export default {
 </script>
 
 <style scoped>
+.header-container {
+  padding-bottom: 0;
+  padding-top: 0;
+}
+
 .custom-navbar {
   background-color: #000;
+  min-height: auto;
+  padding: 0.5rem 0; /* Increased padding for more whitespace */
 }
 
 .logo {
-  height: 50px;
-  width: 50px;
-  margin-right: 10px;
+  height: 40px; /* Increased from 35px */
+  width: 40px; /* Increased from 35px */
+  margin-right: 12px; /* Increased from 10px */
 }
 
 .custom-navbar .brand {
@@ -166,6 +173,10 @@ export default {
 
 .search-bar {
   background-color: #000;
+  padding: 0.25rem;
+  margin-bottom: 0;
+  margin-top: 0;
+  border-radius: 0.3rem;
 }
 
 .search-input,
@@ -185,6 +196,7 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px; /* Set the gap you want */
+  margin-bottom: 0.25rem;
 }
 
 /* Ensure the navbar container is using flexbox */
@@ -193,7 +205,7 @@ export default {
   justify-content: space-between;
   align-items: center;
   width: 100%; /* Make sure the container spans the full width */
-  padding: 0; /* Remove padding to ensure alignment to the edges */
+  padding: 0 10px; /* Added horizontal padding for more space */
 }
 
 /* Align the right links to the far right */
@@ -205,8 +217,10 @@ export default {
 }
 
 .navbar-brand {
-  margin-right: 7px;
-  margin-left: 7px;
+  margin-right: 10px; /* Increased from 7px */
+  margin-left: 10px; /* Increased from 7px */
+  padding-top: 0.375rem; /* Increased from 0.25rem */
+  padding-bottom: 0.375rem; /* Increased from 0.25rem */
 }
 
 </style>
