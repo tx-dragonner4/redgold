@@ -1,5 +1,5 @@
 use crate::solana::multisig::MultisigProposeOutput;
-use crate::solana::wallet::SolanaNetwork;
+use crate::solana::wallet::SolanaWrapper;
 use metrics::counter;
 use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::structs::{Address, CurrencyAmount};
@@ -8,7 +8,7 @@ use solana_program::pubkey::Pubkey;
 use solana_sdk::compute_budget::ComputeBudgetInstruction;
 use std::str::FromStr;
 
-impl SolanaNetwork {
+impl SolanaWrapper {
 
     //
     // // what do i do here?

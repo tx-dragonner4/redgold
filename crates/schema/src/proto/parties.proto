@@ -31,6 +31,8 @@ message PartyInstance {
     optional int64 expired_time = 7;
     structs.Address successor = 8;
     repeated structs.Address priors = 9;
+    optional string non_address_party_identifier = 10;
+    optional int64 non_address_party_identifier_index = 11;
 }
 
 

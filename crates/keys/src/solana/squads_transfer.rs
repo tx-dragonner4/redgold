@@ -1,5 +1,5 @@
 use crate::solana::multisig::MultisigProposeOutput;
-use crate::solana::wallet::SolanaNetwork;
+use crate::solana::wallet::SolanaWrapper;
 use metrics::counter;
 use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::structs::{Address, CurrencyAmount};
@@ -7,7 +7,7 @@ use redgold_schema::RgResult;
 use solana_program::pubkey::Pubkey;
 use std::str::FromStr;
 
-impl SolanaNetwork {
+impl SolanaWrapper {
     pub async fn initiate_normal_transaction(
         &self,
         multisig_pubkey: impl Into<String>,

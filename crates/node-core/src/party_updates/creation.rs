@@ -11,7 +11,7 @@ use redgold_keys::address_support::AddressSupport;
 use redgold_keys::eth::safe_multisig::SafeMultisig;
 use redgold_keys::monero::node_wrapper::{MoneroNodeRpcInterfaceWrapper, PartySecretData, PartySecretInstanceData, StateHistoryItem};
 use redgold_keys::solana::derive_solana::ToSolanaAddress;
-use redgold_keys::solana::wallet::SolanaNetwork;
+use redgold_keys::solana::wallet::SolanaWrapper;
 use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::helpers::easy_json::{EasyJson, EasyJsonDeser};
 use redgold_schema::keys::words_pass::WordsPass;

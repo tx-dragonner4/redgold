@@ -16,6 +16,15 @@ impl ToErrorInfo for String {
     }
 }
 
+
+impl TryFrom<String> for ErrorInfo {
+    type Error = ErrorInfo;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.to_error()
+    }
+}
+
 impl ToErrorInfo for &str {
     fn to_error<T>(&self) -> RgResult<T> {
         Err::<T, ErrorInfo>(error_info(self.to_string()))

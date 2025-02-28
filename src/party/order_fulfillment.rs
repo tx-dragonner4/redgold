@@ -167,8 +167,8 @@ impl<T> PartyWatcher<T> where T: ExternalNetworkResources + Send {
                         let peers = all_members.clone()
                             .into_iter().filter(|pk| pk != key)
                             .collect_vec();
-                        let option = v2.metadata.instance_of_address(&amm_addr).ok_msg("Missing instances of address")?;
-                        let thresh = option.threshold.as_ref().ok_msg("Missing threshold")?;
+                        let party_instance = v2.metadata.instance_of_address(&amm_addr).ok_msg("Missing instances of address")?;
+                        let thresh = party_instance.threshold.as_ref().ok_msg("Missing threshold")?;
                         let threshold = thresh.value;
                         let descriptor = AddressDescriptor::from_multisig_public_keys_and_threshold(&members_vec, threshold);
                         if cur == SupportedCurrency::Redgold {
@@ -234,6 +234,7 @@ impl<T> PartyWatcher<T> where T: ExternalNetworkResources + Send {
                             for (dest, amt, o) in o {
                                 let result = self.external_network_resources
                                     .execute_external_multisig_send(
+                                        party_instance,
                                         key,
                                         vec![(dest.clone(), amt.clone())], &amm_addr,
                                         &peers,

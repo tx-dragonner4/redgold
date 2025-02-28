@@ -15,7 +15,7 @@ use redgold_schema::explorer::DetailedAddress;
 use redgold_schema::party::search_events::PartyEventSearch;
 use redgold_schema::proto_serde::ProtoSerde;
 use redgold_schema::structs::{Address, CurrencyAmount, Hash, SupportedCurrency};
-use redgold_schema::message::{event_notify, EventNotify, Request, Response};
+use redgold_schema::message::{event_notify, EventNotify, Request, Response, Subscribe};
 use redgold_schema::{message, ErrorInfoContext, RgResult, SafeOption};
 use serde::{Deserialize, Serialize};
 use sha3::digest::generic_array::functional::FunctionalSequence;
@@ -381,9 +381,10 @@ pub async fn handle_connection_inner(
 ) -> RgResult<()> {
     let (mut ws_tx, mut ws_rx) = ws.split();
     let ticker = api.relay.coinbase_ticker.read();
-    let mut transactions = api.relay.tx_writer.receiver.clone().stream();
+    let receiver = api.relay.tx_writer.receiver.clone();
+    let mut transactions = receiver.stream();
     let mut ticker_watch = ticker.receiver.clone();
-    let mut sub_last = None;
+    let mut sub_last: Option<Subscribe> = None;
     let mut all_sub_addrs: HashSet<Address> = HashSet::new();
 
     loop {
@@ -392,7 +393,7 @@ pub async fn handle_connection_inner(
                 let msg = msg.error_info("Message")?;
                 let msg = decode_message(msg)?;
                 let sub = msg.subscribe.ok_msg("Subscribe")?;
-                let sub_changed = sub_last.map(|s| s != sub).unwrap_or(true);
+                let sub_changed = sub_last.as_ref().map(|s| s != &sub).unwrap_or(true);
                 if sub_changed {
                     all_sub_addrs.clear();
                     for s in sub.public_keys.iter() {
@@ -420,13 +421,13 @@ pub async fn handle_connection_inner(
                         if all_sub_addrs.iter().any(|a| t.transaction.has_relation_to_address(a)) {
                             let mut et = EnrichedTransaction::default();
                             et.transaction = Some(t.transaction.clone());
-                            et.proofs = api.relay.ds.observation.select_observation_edge(&t.transaction.hash_or())?;
+                            et.proofs = api.relay.ds.observation.select_observation_edge(&t.transaction.hash_or()).await?;
                             et.rejection_reason = t.rejection_reason.clone();
                             let status = if t.rejection_reason.is_some() {
                                 TransactionStatus::TransactionRejected
                             } else {
                                 TransactionStatus::TransactionAccepted
-                            }
+                            };
                             et.set_status(status);
                             send_ws_event_notify(&mut ws_tx, Event::Transaction(et), true).await?;
                         }

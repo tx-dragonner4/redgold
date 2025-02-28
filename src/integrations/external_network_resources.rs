@@ -14,7 +14,7 @@ use itertools::{all, Itertools};
 use redgold_common::external_resources::{EncodedTransactionPayload, ExternalNetworkResources, NetworkDataFilter, PartyCreationResult, PeerBroadcast};
 use redgold_keys::address_external::{get_checksum_address, ToBitcoinAddress, ToEthereumAddress};
 use redgold_keys::btc::btc_wallet::{get_all_tx_electrum, get_balance_electrum, SingleKeyBitcoinWallet};
-use redgold_keys::word_pass_support::NodeConfigKeyPair;
+use redgold_keys::word_pass_support::{NodeConfigKeyPair, WordsPassNodeConfig};
 use redgold_keys::{KeyPair, TestConstants};
 use redgold_rpc_integ::eth::eth_wallet::EthWalletWrapper;
 use redgold_rpc_integ::eth::historical_client::EthHistoricalClient;
@@ -42,10 +42,10 @@ use redgold_keys::address_support::AddressSupport;
 use redgold_keys::eth::safe_multisig::SafeMultisig;
 use redgold_keys::monero::node_wrapper::MoneroNodeRpcInterfaceWrapper;
 use redgold_keys::solana::derive_solana::SolanaWordPassExt;
-use redgold_keys::solana::wallet::SolanaNetwork;
+use redgold_keys::solana::wallet::SolanaWrapper;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_node_core::services::monero::{MoneroSyncInteraction, MoneroWalletMessage, MoneroWalletMessageType, MoneroWalletResponse};
-use redgold_node_core::services::monero_multisig::initiate_monero_multisig_transfer;
+use redgold_node_core::services::monero_multisig::{initiate_monero_multisig_transfer, participate_monero_multisig_transfer};
 use redgold_rpc_integ::examples::example::dev_ci_kp;
 use redgold_schema::hash::ToHashed;
 use redgold_schema::keys::words_pass::WordsPass;
@@ -55,6 +55,7 @@ use redgold_schema::util::times::ToTimeString;
 use crate::core::internal_message::RecvAsyncErrorInfoTimeout;
 use crate::core::transact::tx_builder_supports::{TxBuilderApiConvert, TxBuilderApiSupport};
 use redgold_schema::errors::helpers::WithMetrics;
+use redgold_schema::parties::PartyInstance;
 use crate::node_config::EnvDefaultNodeConfig;
 use crate::util;
 
@@ -204,6 +205,7 @@ impl ExternalNetworkResources for ExternalNetworkResourcesImpl {
 
     async fn execute_external_multisig_send<B: PeerBroadcast>(
         &self,
+        party_instance: &PartyInstance,
         proposer_key: &PublicKey,
         destination_amounts: Vec<(Address, CurrencyAmount)>,
         party_address: &Address,
@@ -284,6 +286,24 @@ impl ExternalNetworkResources for ExternalNetworkResourcesImpl {
                     &self.self_public,
                     proposer_key
                 ).await?.identifier
+            }
+            SupportedCurrency::Solana => {
+                let pubkey: String = party_instance.non_address_party_identifier.safe_get_msg("Missing identifier")?.clone();
+                let w = SolanaWrapper::new(
+                    self.node_config.network.clone(),
+                    Some(self.relay.safe_get_msg("Missing relay")?.node_config.words())
+                );
+                let vault_index: i64 = party_instance.non_address_party_identifier_index.safe_get_msg("Missing identifier")?.clone();
+                let tx = w.initiate_normal_transaction(
+                    pubkey.clone(),
+                    Some(vault_index),
+                    destination,
+                    amount,
+                    None
+                ).await?;
+                let vault = tx.transaction_index.clone();
+                mreq.vault_index = Some(vault);
+                tx.multisig_pubkey.clone()
             }
             _ => Err(error_info("Unsupported currency for multisig"))?
     };
@@ -532,7 +552,7 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
                 Ok(amount)
             }
             SupportedCurrency::Solana => {
-                let sol = SolanaNetwork::new(self.node_config.network.clone(), None);
+                let sol = SolanaWrapper::new(self.node_config.network.clone(), None);
                 let balance = sol.get_balance(address.clone()).await?;
                 Ok(balance)
             },
@@ -562,6 +582,7 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
     ) -> RgResult<Option<PartyCreationResult>> {
 
         let mut secret_json = None;
+        let mut identifier = None;
 
         let res = match cur.clone() {
             SupportedCurrency::Redgold => {
@@ -583,7 +604,7 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
                 Some(creation_result.safe_addr.parse_ethereum_address_external()?)
             }
             SupportedCurrency::Solana => {
-                let sol = SolanaNetwork::new(network.clone(), Some(words_pass.clone()));
+                let sol = SolanaWrapper::new(network.clone(), Some(words_pass.clone()));
                 let mut req = Request::default();
                 let gs = GetSolanaAddress::default();
                 req.get_solana_address = Some(gs);
@@ -599,8 +620,9 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
                 let self_addr = words_pass.solana_address()?;
                 addrs.push(self_addr);
 
-                let res = sol.establish_multisig_party(addrs, threshold).await?;
-                Some(Address::from_solana_external(&res))
+                let (addr, res) = sol.establish_multisig_party(addrs, threshold).await?;
+                identifier = Some(res.clone());
+                Some(addr)
             }
             SupportedCurrency::Monero => {
 
@@ -634,6 +656,8 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
         };
         Ok(res.map(|a| PartyCreationResult {
             address: a,
+            identifier,
+            identifier_index: None,
             secret_json
         }))
     }
@@ -647,7 +671,10 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
         let dest = mr.destination.safe_get_msg("Missing destination")?;
         let party = mr.mp_address.safe_get_msg("Missing party address")?;
         let amount = mr.amount.safe_get_msg("Missing amount")?;
-        match dest.currency_or() {
+        let currency = dest.currency_or();
+        let mut response = MultisigResponse::default();
+        response.currency = currency as i32;
+        match currency {
             SupportedCurrency::Bitcoin => {
                 let addr = self.btc_multisig_wallet(
                     &peer_pks, threshold
@@ -656,12 +683,7 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
                 let psbt = mr.encoded_tx.safe_get_msg("Missing encoded tx")?;
                 let psbt = psbt.json_from::<PartiallySignedTransaction>()?;
                 let result = guard.sign_multisig_psbt(psbt)?;
-                Ok(MultisigResponse{
-                    tx: None,
-                    encoded_tx: Some(result.json_or()),
-                    bytes_encoded_tx: None,
-                    currency: dest.currency_or() as i32,
-                })
+                response.encoded_tx = Some(result.json_or());
             }
             SupportedCurrency::Ethereum => {
                 let eth = EthWalletWrapper::new(&self.self_secret_key, &self.node_config.network)?;
@@ -671,15 +693,31 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
                 if hash.to_vec() != bytes {
                     error!("Hash mismatch: {:?} vs {:?}", hash, bytes);
                 }
-                Ok(MultisigResponse{
-                    tx: None,
-                    encoded_tx: None,
-                    bytes_encoded_tx: bytes_data(sigbytes.to_vec()),
-                    currency: dest.currency_or() as i32,
-                })
+                response.bytes_encoded_tx = bytes_data(sigbytes.to_vec());
             }
-                _ => Err(error_info("Unsupported currency"))?
+            SupportedCurrency::Monero => {
+                let result = participate_monero_multisig_transfer(
+                    &self.relay.safe_get_msg("Missing relay")?.monero_wallet_messages.sender.clone(),
+                    mr,
+                    peer_pks,
+                    threshold,
+                    &self.self_public
+                ).await?;
+                response.encoded_tx = Some(result);
+            }
+            SupportedCurrency::Solana => {
+                let net = SolanaWrapper::new(
+                    self.node_config.network.clone(),
+                    Some(self.relay.safe_get_msg("Missing relay")?.node_config.words())
+                );
+                let addr = mr.mp_address.safe_get_msg("Missing party address")?.render_string()?;
+                net.participate_multisig_send(&addr, dest, amount, mr.vault_index
+                    .safe_get_msg("Missing index")?.clone()).await?;
+                ();
+            }
+            _ => Err(error_info("Unsupported currency"))?
         }
+        Ok(response)
     }
 }
 
@@ -1025,6 +1063,7 @@ impl ExternalNetworkResources for MockExternalResources {
 
     async fn execute_external_multisig_send<B: PeerBroadcast>(
         &self,
+        instance: &PartyInstance,
         proposer_key: &PublicKey,
         destination_amounts: Vec<(Address, CurrencyAmount)>,
         party_address: &Address,

@@ -1,4 +1,4 @@
-use crate::solana::wallet::SolanaNetwork;
+use crate::solana::wallet::SolanaWrapper;
 use borsh::{BorshDeserialize, BorshSerialize};
 use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
@@ -107,7 +107,7 @@ fn deserialize_account(data: &[u8]) -> Result<VaultTransaction, std::io::Error> 
 }
 
 
-impl SolanaNetwork {
+impl SolanaWrapper {
 
     pub async fn get_account_as_vault_tx(&self, a: impl Into<String>) -> RgResult<VaultTransaction> {
         let client = self.rpc_confirmed().await;

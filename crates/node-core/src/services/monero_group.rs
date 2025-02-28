@@ -169,9 +169,8 @@ impl<B> WalletThread<B> where B: PeerBroadcast + 'static {
                 MoneroWalletMessage::HandleNextStageRequest => {
                     self.peer_initial_formation_handler(&message).await
                 }
-                MoneroWalletMessage::InternalGetTransactions => {"err".to_error()}
-                MoneroWalletMessage::EnforceReady => {
-                    "Not ready".to_error()?
+                _ => {
+                    "Not ready".to_error()
                 }
             }
         } else {
@@ -199,6 +198,39 @@ impl<B> WalletThread<B> where B: PeerBroadcast + 'static {
                 MoneroWalletMessage::EnforceReady => {
                     self.live_wallet.as_mut().unwrap().stage = MultisigStage::Ready;
                     Ok(MoneroWalletResponse::Ready)
+                }
+                MoneroWalletMessage::InitiateTransfer => {
+                    match message.message_type {
+                        MoneroWalletMessageType::Transfer(t) => {
+                            let (dest, amt) = t.destination_amounts.get(0).clone().ok_msg("No destination amounts")?;
+                            let d = dest.render_string()?;
+                            let amt = amt.to_fractional();
+                            let t = live_wallet.cli.transfer_create(&*d, amt).await?;
+                            Ok(MoneroWalletResponse::PeerCreate(t))
+                        }
+                        _ => "Invalid message type".to_error()?
+                    }
+                }
+                MoneroWalletMessage::SignTransfer(t) => {
+                    match message.message_type {
+                        MoneroWalletMessageType::Formation => {"error".to_error()?}
+                        MoneroWalletMessageType::Transfer(xfer) => {
+                            let (address, amt) = xfer
+                                .destination_amounts.get(0).ok_msg("No destination amounts")?
+                                .clone();
+                            live_wallet.cli.verify_txset(
+                                t.clone(),
+                                &address,
+                                &amt
+                            ).await?
+                        }
+                    }
+                    let ret = live_wallet.cli.sign_multisig(t).await?;
+                    Ok(PeerCreate(ret))
+                }
+                MoneroWalletMessage::SubmitTransfer(t) => {
+                    let ret = live_wallet.cli.submit_multisig(t, true).await?;
+                    Ok(PeerCreate(ret.1.ok_msg("No response")?))
                 }
             }
         };
@@ -283,6 +315,7 @@ impl LiveWallet {
         &mut self,
         message: &MoneroSyncInteraction
     ) -> RgResult<MoneroWalletResponse> {
+
         let ret = match self.stage {
             MultisigStage::Creating => {
                 "Wallet not prepared".to_error()?

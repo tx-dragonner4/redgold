@@ -10,7 +10,7 @@ use redgold_keys::monero::wallet_cli::monero_wallet_cli::{get_daemon_height_retr
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use redgold_common::external_resources::PeerBroadcast;
-use redgold_common::flume_send_help::SendErrorInfo;
+use redgold_common::flume_send_help::{RecvAsyncErrorInfo, SendErrorInfo};
 use redgold_common_no_wasm::ssh_like::{LocalSSHLike, SSHOrCommandLike};
 use redgold_common_no_wasm::stream_handlers::{IntervalFoldOrReceive, TryRecvForEach};
 use redgold_keys::monero::node_wrapper::{MoneroNodeRpcInterfaceWrapper, MoneroWalletMultisigRpcState, PartySecretInstanceData};
@@ -88,7 +88,10 @@ pub enum MoneroWalletMessage {
     InternalGetTransactions,
     // Default
     #[default]
-    EnforceReady
+    EnforceReady,
+    InitiateTransfer,
+    SignTransfer(String),
+    SubmitTransfer(String)
 }
 
 // This is the internal request type
@@ -104,7 +107,15 @@ pub struct MoneroSyncInteraction {
     pub response: flume::Sender<RgResult<MoneroWalletResponse>>
 }
 
+
 impl MoneroSyncInteraction {
+
+    pub async fn run(&mut self, sender: &flume::Sender<MoneroSyncInteraction>) -> RgResult<MoneroWalletResponse> {
+        let (s,r) = flume::unbounded::<RgResult<MoneroWalletResponse>>();
+        self.response = s;
+        sender.send_rg_err(self.clone()).log_error()?;
+        r.recv_async_err().await?
+    }
     pub fn address_descriptor_address_from_pk_threshold(&self) -> Address {
         Address::from_multisig_public_keys_and_threshold(
             &self.all_pks,
@@ -163,7 +174,6 @@ pub enum MoneroWalletResponse {
     InstanceCreated(MoneroInstanceSecretData),
     // This also attempts to refresh the transactions if possible.
     Transactions(MoneroTransactionInfo),
-    Transfer(MoneroTransferResponse),
     Ready
 }
 

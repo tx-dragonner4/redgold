@@ -1,5 +1,5 @@
 #[allow(deprecated)]
-use crate::solana::wallet::SolanaNetwork;
+use crate::solana::wallet::SolanaWrapper;
 use borsh::{BorshDeserialize, BorshSerialize};
 use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::{ErrorInfoContext, RgResult};
@@ -48,7 +48,7 @@ impl Proposal {
         Self::try_from_slice(data)
     }
 }
-impl SolanaNetwork {
+impl SolanaWrapper {
 
     pub async fn get_tx_proposal(&self, addr: impl Into<String>) -> RgResult<Proposal> {
         let index = 0;

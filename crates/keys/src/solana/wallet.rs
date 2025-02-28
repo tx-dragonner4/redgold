@@ -14,12 +14,12 @@ use solana_sdk::transaction::Transaction;
 use std::str::FromStr;
 
 #[derive(Clone)]
-pub struct SolanaNetwork {
+pub struct SolanaWrapper {
     pub net: NetworkEnvironment,
     pub words: Option<WordsPass>
 }
 
-impl SolanaNetwork {
+impl SolanaWrapper {
 
     pub fn network_rpc_url(&self) -> String {
         match self.net {
@@ -180,8 +180,8 @@ async fn debug_kg() {
     let _amount = CurrencyAmount::from_currency(amount, SupportedCurrency::Solana);
     let _amount = CurrencyAmount::from_fractional_cur(0.95, SupportedCurrency::Solana).unwrap();
 
-    let w = SolanaNetwork::new(NetworkEnvironment::Dev, Some(wp));
-    let w2 = SolanaNetwork::new(NetworkEnvironment::Dev, Some(ci));
+    let w = SolanaWrapper::new(NetworkEnvironment::Dev, Some(wp));
+    let w2 = SolanaWrapper::new(NetworkEnvironment::Dev, Some(ci));
     println!("Wallet 1 address: {}", w.self_address().unwrap().render_string().unwrap());
     println!("Wallet 1 balance: {}", w.get_self_balance().await.unwrap().to_fractional());
     println!("Wallet 2 address: {}", w2.self_address().unwrap().render_string().unwrap());

@@ -1049,6 +1049,7 @@ message MultisigRequest {
   PublicKey proposer_party_key = 7;
   Address mp_address = 8;
   repeated string peer_strings = 9;
+  optional int64 vault_index = 10;
 }
 
 message MoneroMultisigFormationRequest {

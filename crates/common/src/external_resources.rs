@@ -7,6 +7,7 @@ use redgold_schema::{structs, RgResult};
 use std::collections::HashMap;
 use redgold_schema::keys::words_pass::WordsPass;
 use serde::{Deserialize, Serialize};
+use redgold_schema::parties::PartyInstance;
 
 #[async_trait]
 pub trait PeerBroadcast where Self: Sync + Clone + Send {
@@ -17,6 +18,8 @@ pub trait PeerBroadcast where Self: Sync + Clone + Send {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PartyCreationResult {
     pub address: Address,
+    pub identifier: Option<String>,
+    pub identifier_index: Option<i64>,
     pub secret_json: Option<String>
 }
 
@@ -59,6 +62,7 @@ pub trait ExternalNetworkResources where Self : Send + Clone + Sync {
     ) -> RgResult<MultisigResponse>;
     async fn execute_external_multisig_send<B: PeerBroadcast>(
         &self,
+        party_instance: &PartyInstance,
         proposer_key: &PublicKey,
         destination_amounts: Vec<(Address, CurrencyAmount)>,
         party_address: &Address,

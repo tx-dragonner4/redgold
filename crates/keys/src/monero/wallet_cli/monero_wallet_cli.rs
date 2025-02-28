@@ -146,7 +146,7 @@ signature file saved to: monero_tx_proof
         let mut cli = Self::from_pty(cmd, daemon_address, )?;
         cli.password().await?;
         cli.time(10);
-        cli.expect_wallet().await?;
+        cli.expect_wallet_or_height().await?;
         Ok(cli)
     }
 
@@ -497,6 +497,15 @@ signature file saved to: monero_tx_proof
 
     pub async fn expect_wallet(&self) -> RgResult<String> {
         self.try_read_expect("[wallet").await
+    }
+
+    pub async fn expect_wallet_or_height(&self) -> RgResult<String> {
+        let out = self.try_read().await?;
+        if out.contains("[wallet") || out.contains("Height") {
+            Ok(out)
+        } else {
+            "Expected wallet or height".to_error()
+        }
     }
 
 

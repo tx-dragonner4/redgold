@@ -1,5 +1,5 @@
 use crate::solana::derive_solana::SolanaWordPassExt;
-use crate::solana::wallet::SolanaNetwork;
+use crate::solana::wallet::SolanaWrapper;
 use crate::util::mnemonic_support::MnemonicSupport;
 use crate::TestConstants;
 use itertools::Itertools;
@@ -9,7 +9,7 @@ use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::structs::{Address, CurrencyAmount, NetworkEnvironment, SupportedCurrency};
-use redgold_schema::{ErrorInfoContext, RgResult, SafeOption};
+use redgold_schema::{structs, ErrorInfoContext, RgResult, SafeOption};
 use serde::{Deserialize, Serialize};
 use solana_program::message::{Message, VersionedMessage};
 #[cfg(unix)]
@@ -26,7 +26,7 @@ struct MemberPermission {
     permissions: i64
 }
 
-impl SolanaNetwork {
+impl SolanaWrapper {
 
     pub async fn cmd(&self, init: impl Into<String>, s: impl Into<String>) -> RgResult<(String, String)> {
         let rpc = self.network_rpc_url();
@@ -85,7 +85,7 @@ Parameters
 --threshold <THRESHOLD>: The threshold number of signatures required for executing multisig transactions.
  */
     pub async fn establish_multisig_party(&self, party_addrs_incl_self: Vec<Address>, threshold: i64
-    ) -> RgResult<String> {
+    ) -> RgResult<(Address, String)> {
 
         let mut addrs = party_addrs_incl_self
             .iter().map(|a| a.render_string()).collect::<RgResult<Vec<String>>>()?;
@@ -104,9 +104,11 @@ Parameters
         let (stdout, stderr) = self.cmd(init, remainder).await?;
         println!("multisig create stdout: {}", stdout.clone());
         println!("multisig create stderr: {}", stderr.clone());
-        Self::extract_multisig_stdout(stdout.clone())
+        let pubkey = Self::extract_multisig_stdout(stdout.clone())
             .with_detail("stdout", stdout)
-            .with_detail("stderr", stderr)
+            .with_detail("stderr", stderr)?;
+        let a = self.get_squads_vault_address(pubkey.clone(), 0).await?;
+        Ok((Address::from_solana_external(&a), pubkey))
     }
 
     pub fn extract_multisig_stdout(stdout: String) -> RgResult<String> {
@@ -211,6 +213,25 @@ Parameters
         Ok(stdout)
     }
 
+    pub async fn participate_multisig_send(
+        &self,
+        multisig_addr: impl Into<String>,
+        destination: &Address,
+        amount: &CurrencyAmount,
+        vault_idx: i64,
+    ) -> RgResult<()> {
+        let a = multisig_addr.into();
+        let tx = self.get_vault_tx_by_index(&a, vault_idx as u64).await?;
+        let xfer = tx.decode_transfer()?;
+        if xfer.amount != *amount {
+            "Amounts do not match".to_error()?;
+        } else if xfer.to != *destination {
+            "Destinations do not match".to_error()?;
+        }
+        self.multisig_approve_transaction(&a, Some(vault_idx as u64)).await?;
+        Ok(())
+    }
+
 }
 
 
@@ -229,7 +250,7 @@ async fn dump_kp() {
     let tc = TestConstants::new();
     let wp = tc.words_pass;
     let ci = TestConstants::test_words_pass().unwrap();
-    let b = SolanaNetwork::convert_to_solana_keypair_bytes(&ci.derive_solana_keys().unwrap().0).unwrap();
+    let b = SolanaWrapper::convert_to_solana_keypair_bytes(&ci.derive_solana_keys().unwrap().0).unwrap();
     let s = b.json_or();
     let h = home_dir().unwrap();
     let path = h.join(".config/solana/id.json");
@@ -238,7 +259,7 @@ async fn dump_kp() {
 
 
 
-impl SolanaNetwork {
+impl SolanaWrapper {
     //
     fn squads_program_id(&self) -> Pubkey{
         Pubkey::from_str(match self.net {
@@ -347,9 +368,9 @@ async fn debug_kg() {
 
     let network = NetworkEnvironment::Main;
 
-    let w = SolanaNetwork::new(network.clone(), Some(ci));
-    let w1 = SolanaNetwork::new(network.clone(), Some(ci1));
-    let w2 = SolanaNetwork::new(network.clone(), Some(ci2));
+    let w = SolanaWrapper::new(network.clone(), Some(ci));
+    let w1 = SolanaWrapper::new(network.clone(), Some(ci1));
+    let w2 = SolanaWrapper::new(network.clone(), Some(ci2));
 
     println!("Wallet 1 address: {}", w.self_address().unwrap().render_string().unwrap());
     println!("Wallet 1 balance: {}", w.get_self_balance().await.unwrap().to_fractional());
@@ -419,9 +440,9 @@ async fn e2e_multisig_example() {
     let ci2 = ci.hash_derive_words("2").unwrap();
     let network = NetworkEnvironment::Dev;
 
-    let w = SolanaNetwork::new(network.clone(), Some(ci));
-    let w1 = SolanaNetwork::new(network.clone(), Some(ci1));
-    let w2 = SolanaNetwork::new(network.clone(), Some(ci2));
+    let w = SolanaWrapper::new(network.clone(), Some(ci));
+    let w1 = SolanaWrapper::new(network.clone(), Some(ci1));
+    let w2 = SolanaWrapper::new(network.clone(), Some(ci2));
 
     println!("Wallet 1 address: {}", w.self_address().unwrap().render_string().unwrap());
     println!("Wallet 1 balance: {}", w.get_self_balance().await.unwrap().to_fractional());
@@ -437,8 +458,8 @@ async fn e2e_multisig_example() {
     ];
 
     let threshold = 2;
-    let multisig_pubkey = w.establish_multisig_party(party_addrs, threshold).await.unwrap();
-    let a = w.get_squads_vault_address(multisig_pubkey.clone(), 0).await.unwrap();
+    let (a, multisig_pubkey) = w.establish_multisig_party(party_addrs, threshold).await.unwrap();
+    let a = a.render_string().unwrap();
     println!("Vault address: {}", a);
 
     let res = w.send(
