@@ -1,14 +1,17 @@
 // store.js
 import {createStore} from 'vuex';
 
-export default createStore({
+export const store = createStore({
     state: {
         btcExchangeRate: 30000.0, // Default value
         ethExchangeRate: 2000.0, // Default value
         wasm: null, // WASM module instance
         wasmError: null, // Any WASM loading errors
         walletConnected: false, // Whether a wallet is connected
-        walletSkipped: false // Whether the user skipped wallet connection
+        walletSkipped: false, // Whether the user skipped wallet connection
+        walletAddress: null, // Connected wallet address
+        walletChainId: null, // Connected wallet chain ID
+        walletType: null, // Type of connected wallet (metamask, phantom, walletconnect, etc.)
     },
     getters: {
         // Getter for btcExchangeRate
@@ -32,6 +35,15 @@ export default createStore({
         },
         shouldShowWalletConnect: (state) => {
             return !state.walletConnected && !state.walletSkipped;
+        },
+        getWalletAddress: (state) => {
+            return state.walletAddress;
+        },
+        getWalletChainId: (state) => {
+            return state.walletChainId;
+        },
+        getWalletType: (state) => {
+            return state.walletType;
         }
     },
     mutations: {
@@ -58,6 +70,15 @@ export default createStore({
         },
         setWalletSkipped(state, isSkipped) {
             state.walletSkipped = isSkipped;
+        },
+        setWalletAddress(state, address) {
+            state.walletAddress = address;
+        },
+        setWalletChainId(state, chainId) {
+            state.walletChainId = chainId;
+        },
+        setWalletType(state, type) {
+            state.walletType = type;
         }
     },
     actions: {
@@ -69,3 +90,5 @@ export default createStore({
         // }
     }
 });
+
+export default store;

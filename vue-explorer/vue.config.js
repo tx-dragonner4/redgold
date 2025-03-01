@@ -6,7 +6,7 @@ module.exports = defineConfig({
   // Disable TypeScript type checking
   parallel: false,
   // Explicitly set the publicPath to ensure favicon works in development
-  publicPath: '/',
+  publicPath: process.env.NODE_ENV === 'production' ? '/' : '/',
   chainWebpack: config => {
     config.plugins.delete('fork-ts-checker');
     
@@ -17,5 +17,14 @@ module.exports = defineConfig({
     config.entry('app')
       .add('./src/main.js')
       .end();
+      
+    // Ensure favicon is properly copied to the output directory
+    config.plugin('copy').tap(args => {
+      args[0].patterns.push({
+        from: path.resolve(__dirname, 'public/favicon.ico'),
+        to: path.resolve(__dirname, 'dist')
+      });
+      return args;
+    });
   }
 })

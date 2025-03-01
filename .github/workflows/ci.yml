@@ -99,6 +99,9 @@ jobs:
       - name: Build Explorer
         run: |
           cd vue-explorer;
+          # Write the WalletConnect Project ID to .env and .env.production files
+          echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env
+          echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env.production
           npm install
           npm run build;
 
@@ -706,4 +709,3 @@ jobs:
 #          export SMTP_FROM_NAME='redgold';
 #          export RUST_MIN_STACK=327772160; export RUSTFLAGS="-C link-arg=-fuse-ld=lld -A warnings";
 #          ./redgold_linux debug-command grafana-public-deploy
-

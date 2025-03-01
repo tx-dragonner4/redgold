@@ -26,31 +26,88 @@
     </div>
     <div class="header-buttons">
       <router-link to="/" class="btn btn-outline-light me-2">Explorer</router-link>
-      <button class="btn btn-gold" @click="connectWallet">Connect Wallet</button>
+      
+      <!-- Show wallet address if connected -->
+      <div v-if="isWalletConnected && walletAddress" class="wallet-info dropdown">
+        <button class="btn btn-outline-light dropdown-toggle" type="button" id="walletDropdown" aria-expanded="false">
+          {{ formatWalletAddress }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="walletDropdown">
+          <li><a class="dropdown-item" @click="copyAddress">Copy Address</a></li>
+          <li><a class="dropdown-item" @click="disconnectWallet">Disconnect</a></li>
+        </ul>
+      </div>
+      
+      <!-- Show connect button if not connected -->
+      <button v-else class="btn btn-gold" @click="connectWallet" :disabled="isConnecting">
+        {{ isConnecting ? 'Connecting...' : 'Connect Wallet' }}
+      </button>
     </div>
   </div>
 </template>
 
 <script>
-import { defineComponent, computed } from 'vue';
+import { defineComponent, computed, ref } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
+import { connectWallet, disconnectWallet } from '../utils/wallet-connect';
 
 export default defineComponent({
   name: 'AppHeader',
   setup() {
     const store = useStore();
     const router = useRouter();
+    const isConnecting = ref(false);
     
     const isWalletConnected = computed(() => store.getters.isWalletConnected);
+    const walletAddress = computed(() => store.getters.getWalletAddress);
+    
+    // Format wallet address to show only first 6 and last 4 characters
+    const formatWalletAddress = computed(() => {
+      if (!walletAddress.value) return '';
+      return `${walletAddress.value.substring(0, 6)}...${walletAddress.value.substring(walletAddress.value.length - 4)}`;
+    });
 
-    const connectWallet = () => {
-      // This would be replaced with actual wallet connection logic
-      store.commit('setWalletConnected', true);
+    const handleConnectWallet = async () => {
+      isConnecting.value = true;
       
-      // If we're on the connect wallet screen, redirect to app
-      if (router.currentRoute.value.path === '/app/connect') {
-        router.push('/app');
+      try {
+        const result = await connectWallet();
+        
+        // If the user cancelled, just return
+        if (result && result.cancelled) {
+          return;
+        }
+        
+        // If we're on the connect wallet screen, redirect to app
+        if (router.currentRoute.value.path === '/app/connect') {
+          router.push('/app');
+        }
+      } catch (err) {
+        console.error('Wallet connection error:', err);
+      } finally {
+        isConnecting.value = false;
+      }
+    };
+    
+    const handleDisconnectWallet = async () => {
+      try {
+        await disconnectWallet();
+      } catch (err) {
+        console.error('Wallet disconnection error:', err);
+      }
+    };
+    
+    const copyAddress = () => {
+      if (walletAddress.value) {
+        navigator.clipboard.writeText(walletAddress.value)
+          .then(() => {
+            // Could add a toast notification here
+            console.log('Address copied to clipboard');
+          })
+          .catch(err => {
+            console.error('Failed to copy address:', err);
+          });
       }
     };
 
@@ -71,7 +128,12 @@ export default defineComponent({
 
     return {
       isWalletConnected,
-      connectWallet,
+      walletAddress,
+      formatWalletAddress,
+      isConnecting,
+      connectWallet: handleConnectWallet,
+      disconnectWallet: handleDisconnectWallet,
+      copyAddress,
       getDocsUrl
     };
   }
@@ -178,6 +240,23 @@ export default defineComponent({
   border-color: #69500e;
 }
 
+.btn-gold:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Custom styling for outline-light buttons */
+.btn-outline-light {
+  border-color: #444; /* Darker grey stroke/border color */
+  color: #fff;
+}
+
+.btn-outline-light:hover {
+  background-color: #333; /* Muted grey fill on hover */
+  color: #fff;
+  border-color: #555;
+}
+
 /* Dropdown styling */
 .dropdown {
   height: 100%;
@@ -188,12 +267,17 @@ export default defineComponent({
   padding-left: 2px;
 }
 
+/* Wallet info dropdown specific styling */
+.wallet-info.dropdown {
+  padding-top: 0;
+  height: auto;
+}
+
 /* Specific styling for the website button to fix vertical alignment */
 .website-btn {
   margin-top: 10px; /* Add margin to the top to push it down */
   margin-bottom: 10px; /* Balance with margin at the bottom */
 }
-
 
 .dropdown-toggle::after {
   margin-left: 0.5em;
@@ -216,9 +300,15 @@ export default defineComponent({
   display: none;
 }
 
+.dropdown-menu-end {
+  left: auto;
+  right: 0;
+}
+
 .dropdown-item {
   color: #fff;
   padding: 0.5rem 1rem;
+  cursor: pointer;
 }
 
 .dropdown-item:hover, .dropdown-item:focus {

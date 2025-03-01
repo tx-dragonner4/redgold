@@ -9,13 +9,16 @@ import App from './App.vue'
 import Dashboard from './components/DashboardScreen.vue'
 // import Header from './components/Header.vue'
 import HashDetails from "./components/HashDetails.vue";
-import store from './store';
+import { store } from './store';
 import FaucetRequest from "@/components/FaucetRequest.vue";
 import PoolParties from "@/components/PoolParties.vue"; // Assuming store.js is in the root directory alongside main.js
 import AppLayout from './layouts/AppLayout.vue';
 import AppScreen from './components/AppScreen.vue';
 import PortfolioDetails from './components/PortfolioDetails.vue';
 import WalletConnectScreen from './components/WalletConnectScreen.vue';
+
+// Import wallet connection utilities
+import './utils/wallet-connect';
 
 // Define routes
 const routes = [
@@ -55,8 +58,8 @@ const router = createRouter({
 // Create app
 const app = createApp(App)
 
-// Initialize WASM before mounting the app
-const initializeWasm = async () => {
+// Initialize WASM and Web3Modal before mounting the app
+const initializeApp = async () => {
     try {
         // Commented out WASM initialization for now
         // Will be uncommented when WASM module is ready
@@ -69,12 +72,15 @@ const initializeWasm = async () => {
         store.state.wasm = wasm;
         */
         
-        // Mount app after WASM is loaded
+// Initialize wallet connection
+console.log('Wallet connection utilities initialized');
+        
+        // Mount app after initialization
         app.use(router)
         app.use(store)
         app.mount('#app')
     } catch (error) {
-        console.error('Failed to initialize WASM:', error);
+        console.error('Failed to initialize app:', error);
         // Mount app anyway to show error state
         app.use(router)
         app.use(store)
@@ -82,4 +88,4 @@ const initializeWasm = async () => {
     }
 };
 
-initializeWasm();
+initializeApp();
