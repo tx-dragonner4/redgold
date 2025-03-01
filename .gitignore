@@ -72,3 +72,9 @@ test_file.csv
 *.wasm
 vue-explorer/src/wasm/redgold_gui.wasm
 wasm_demo/
+vue-explorer/dist/
+vue-explorer/.env.example
+vue-explorer/src/wasm/redgold_gui.js
+vue-explorer/src/wasm/redgold_gui.wasm
+vue-explorer/src/wasm/redgold_gui.wasm..d.ts
+vue-explorer/src/wasm
