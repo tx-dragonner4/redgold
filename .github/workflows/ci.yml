@@ -102,7 +102,7 @@ jobs:
           # Write the WalletConnect Project ID to .env and .env.production files
           echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env
           echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env.production
-          npm install
+          npm install --legacy-peer-deps;
           npm run build;
 
       - name: Build Docs

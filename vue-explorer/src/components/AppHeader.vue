@@ -1,175 +1,121 @@
 <template>
   <div class="app-header">
+  <div class="top-header">
     <div class="left-section">
-      <router-link to="/app" class="logo">
+      <router-link :to="isExplorerRoute ? '/app' : '/'" class="logo">
         <img :src="require('@/assets/logo.png')" alt="Logo" class="logo-img">
         <h3>Redgold</h3>
       </router-link>
-      <div class="dropdown">
-        <a href="https://redgold.io" class="btn btn-outline-light dropdown-toggle website-btn" 
-                type="button" 
-                id="websiteDropdown" 
-                aria-expanded="false">
-          Website
-        </a>
-        <ul class="dropdown-menu" aria-labelledby="websiteDropdown">
-          <li><a class="dropdown-item" :href="getDocsUrl()" target="_blank">Docs</a></li>
-          <li><a class="dropdown-item" href="https://discord.gg/86fzxJg8ce" target="_blank">Discord</a></li>
-          <li><a class="dropdown-item" href="https://grafana.redgold.io/d/pj3zzDu4z/redgold?orgId=1&from=now-30m&to=now" target="_blank">Grafana</a></li>
-          <li><a class="dropdown-item" href="https://blog.redgold.io" target="_blank">Blog</a></li>
-          <li><router-link class="dropdown-item" to="/">Explorer</router-link></li>
-        </ul>
+      
+      <!-- Website Dropdown -->
+      <WebsiteDropdown :isExplorerRoute="isExplorerRoute" />
+      
+      <!-- Identity and Account Dropdowns -->
+      <div class="identity-account-container">
+        <IdentityAccountDropdowns />
       </div>
     </div>
-    <div v-if="!isWalletConnected" class="wallet-status">
-      No wallet connected, showing demo view
-    </div>
+    
     <div class="header-buttons">
-      <router-link to="/" class="btn btn-outline-light me-2">Explorer</router-link>
+      <!-- Network Status -->
+      <NetworkStatus />
       
-      <!-- Show wallet address if connected -->
-      <div v-if="isWalletConnected && walletAddress" class="wallet-info dropdown">
-        <button class="btn btn-outline-light dropdown-toggle" type="button" id="walletDropdown" aria-expanded="false">
-          {{ formatWalletAddress }}
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="walletDropdown">
-          <li><a class="dropdown-item" @click="copyAddress">Copy Address</a></li>
-          <li><a class="dropdown-item" @click="disconnectWallet">Disconnect</a></li>
-        </ul>
-      </div>
+      <!-- Wallet Status -->
+      <WalletStatus :isExplorerRoute="isExplorerRoute" />
       
-      <!-- Show connect button if not connected -->
-      <button v-else class="btn btn-gold" @click="connectWallet" :disabled="isConnecting">
-        {{ isConnecting ? 'Connecting...' : 'Connect Wallet' }}
-      </button>
+      <!-- Environment Selector -->
+      <EnvironmentSelector :isExplorerRoute="isExplorerRoute" />
+      
+      <router-link :to="isExplorerRoute ? '/app' : '/'" class="btn btn-outline-light me-2 explorer-btn">
+        {{ isExplorerRoute ? 'App' : 'Explorer' }}
+      </router-link>
+      
+      <!-- Wallet Connection -->
+      <WalletConnection :isExplorerRoute="isExplorerRoute" />
     </div>
+  </div>
+    
+    <!-- Explorer-specific elements (Only in Explorer mode) -->
+    <ExplorerElements v-if="isExplorerRoute" />
   </div>
 </template>
 
 <script>
-import { defineComponent, computed, ref } from 'vue';
-import { useStore } from 'vuex';
+import { defineComponent, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { connectWallet, disconnectWallet } from '../utils/wallet-connect';
+import EnvironmentSelector from './header/EnvironmentSelector.vue';
+import WebsiteDropdown from './header/WebsiteDropdown.vue';
+import WalletConnection from './header/WalletConnection.vue';
+import WalletStatus from './header/WalletStatus.vue';
+import NetworkStatus from './header/NetworkStatus.vue';
+import IdentityAccountDropdowns from './header/IdentityAccountDropdowns.vue';
+import ExplorerElements from './header/ExplorerElements.vue';
 
 export default defineComponent({
   name: 'AppHeader',
+  components: {
+    EnvironmentSelector,
+    WebsiteDropdown,
+    WalletConnection,
+    WalletStatus,
+    NetworkStatus,
+    IdentityAccountDropdowns,
+    ExplorerElements
+  },
   setup() {
-    const store = useStore();
     const router = useRouter();
-    const isConnecting = ref(false);
-    
-    const isWalletConnected = computed(() => store.getters.isWalletConnected);
-    const walletAddress = computed(() => store.getters.getWalletAddress);
-    
-    // Format wallet address to show only first 6 and last 4 characters
-    const formatWalletAddress = computed(() => {
-      if (!walletAddress.value) return '';
-      return `${walletAddress.value.substring(0, 6)}...${walletAddress.value.substring(walletAddress.value.length - 4)}`;
-    });
-
-    const handleConnectWallet = async () => {
-      isConnecting.value = true;
-      
-      try {
-        const result = await connectWallet();
-        
-        // If the user cancelled, just return
-        if (result && result.cancelled) {
-          return;
-        }
-        
-        // If we're on the connect wallet screen, redirect to app
-        if (router.currentRoute.value.path === '/app/connect') {
-          router.push('/app');
-        }
-      } catch (err) {
-        console.error('Wallet connection error:', err);
-      } finally {
-        isConnecting.value = false;
-      }
-    };
-    
-    const handleDisconnectWallet = async () => {
-      try {
-        await disconnectWallet();
-      } catch (err) {
-        console.error('Wallet disconnection error:', err);
-      }
-    };
-    
-    const copyAddress = () => {
-      if (walletAddress.value) {
-        navigator.clipboard.writeText(walletAddress.value)
-          .then(() => {
-            // Could add a toast notification here
-            console.log('Address copied to clipboard');
-          })
-          .catch(err => {
-            console.error('Failed to copy address:', err);
-          });
-      }
-    };
-
-    const getDocsUrl = () => {
-      let docsUrl = "https://docs.redgold.io";
-      const hostname = window.location.hostname;
-
-      if (hostname.includes('dev') || hostname.includes('localhost')) {
-        docsUrl = "https://dev.docs.redgold.io";
-      } else if (hostname.includes('staging')) {
-        docsUrl = "https://staging.docs.redgold.io";
-      } else if (hostname.includes('test')) {
-        docsUrl = "https://test.docs.redgold.io";
-      }
-
-      return docsUrl;
-    };
+    const isExplorerRoute = computed(() => !router.currentRoute.value.path.startsWith('/app'));
 
     return {
-      isWalletConnected,
-      walletAddress,
-      formatWalletAddress,
-      isConnecting,
-      connectWallet: handleConnectWallet,
-      disconnectWallet: handleDisconnectWallet,
-      copyAddress,
-      getDocsUrl
+      isExplorerRoute
     };
   }
 });
 </script>
 
 <style scoped>
+
+
+/* Removed deep selector since we're now using a global CSS file */
+
 .app-header {
   background-color: #121212;
   border-bottom: 1px solid #333;
-  height: 60px; /* Increased height for better spacing */
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  /* Set a specific height when not in explorer mode to prevent extra space *v-bind('isExplorerRoute ? "auto" : "60px"');*/
+  height: auto;
+  /* height: v-bind('isExplorerRoute ? "auto" : "60px"'); */
+  /* Remove overflow hidden to allow dropdowns to be visible */
+  overflow: visible;
+  /* Ensure no margin at the bottom */
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.top-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0 1.5rem;
+  height: 60px;
   position: relative;
-}
-
-.wallet-status {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background-color: rgba(255, 165, 0, 0.2);
-  color: #ffa500;
-  padding: 2px 10px;
-  border-radius: 5px;
-  font-size: 0.85rem;
-  font-weight: 500;
-  z-index: 10;
+  min-height: 60px; /* Ensure consistent height */
+  /* Remove max-height to allow dropdowns to be visible */
+  box-sizing: border-box;
+  margin: 0;
+  border-bottom: none;
 }
 
 .left-section {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   height: 100%;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .logo {
@@ -179,7 +125,8 @@ export default defineComponent({
   color: white;
   height: 100%;
   margin-right: 1rem;
-  padding-bottom: 2px; /* Further reduced bottom padding */
+  padding: 0;
+  margin-top: 10px;
 }
 
 .logo:hover {
@@ -188,38 +135,41 @@ export default defineComponent({
 }
 
 .logo-img {
-  
-  height: 45px; /* Increased from 32px */
-  width: 45px; /* Increased from 32px */
-  margin-right: 12px;
-  margin-top: 10px;
-  margin-bottom: 0; /* Removed bottom margin to reduce space */
+  height: 45px;
+  width: 45px;
+  margin-right: 10px;
 }
 
 .logo h3 {
-  padding-top: 10px;
   margin: 0;
-  font-size: 1.4rem; /* Larger text */
-  line-height: 1.2;
+  font-size: 1.8rem;
+  line-height: 1;
+  font-weight: 600;
 }
 
 .header-buttons {
-  padding-top: 9px;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+  margin-top: 10px;
 }
+
 
 /* Adjust button sizes and ensure vertical centering */
 .btn {
-  padding: 0.375rem 0.75rem;
-  font-size: 1rem;
-  line-height: 1.5;
+  padding: 0.5rem 0.7rem;
+  font-size: 1.1rem;
+  line-height: 1.4;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  height: 38px; /* Fixed height to match with the logo */
+  height: 40px;
+  box-sizing: border-box;
+  vertical-align: middle;
 }
 
 /* Add specific margin between buttons */
@@ -229,7 +179,7 @@ export default defineComponent({
 
 /* Custom gold button styling */
 .btn-gold {
-  background-color: #8b6914; /* Even darker gold color */
+  background-color: #8b6914;
   color: #fff;
   border: 1px solid #7a5c11;
 }
@@ -247,72 +197,101 @@ export default defineComponent({
 
 /* Custom styling for outline-light buttons */
 .btn-outline-light {
-  border-color: #444; /* Darker grey stroke/border color */
+  border-color: #444;
   color: #fff;
 }
 
 .btn-outline-light:hover {
-  background-color: #333; /* Muted grey fill on hover */
+  background-color: #333;
   color: #fff;
   border-color: #555;
 }
 
-/* Dropdown styling */
-.dropdown {
-  height: 100%;
+
+.current-env {
+  color: #8b6914 !important;
+  font-weight: bold;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Hash container styling */
+.hash-container {
   display: flex;
   align-items: center;
-  position: relative;
-  padding-top: 19px;
-  padding-left: 2px;
+  gap: 10px;
+  padding: 0.3rem 1.5rem;
+  background-color: #000;
+  width: 100%;
+  font-size: 1rem;
+  margin: 0; /* Remove any margin */
+  box-sizing: border-box;
+  border-top: none;
+  border-bottom: none;
 }
 
-/* Wallet info dropdown specific styling */
-.wallet-info.dropdown {
-  padding-top: 0;
-  height: auto;
+/* Search bar styling */
+.search-bar-container {
+  background-color: #000;
+  /* padding: 0.4rem 1.5rem; */
+  width: 100%;
+  margin: 0; /* Remove any margin */
+  box-sizing: border-box;
+  border-top: none;
+  border-bottom: none;
 }
 
-/* Specific styling for the website button to fix vertical alignment */
-.website-btn {
-  margin-top: 10px; /* Add margin to the top to push it down */
-  margin-bottom: 10px; /* Balance with margin at the bottom */
+
+/* Ensure all child containers don't add extra space */
+.hash-container, .search-bar-container {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  /* Force box-sizing */
+  box-sizing: border-box;
 }
 
-.dropdown-toggle::after {
-  margin-left: 0.5em;
-  vertical-align: middle;
+.search-bar {
+  background-color: #000;
+  padding: 0.2rem;
+  margin-bottom: 0;
+  margin-top: 0;
+  border-radius: 0.3rem;
+  max-width: 800px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  border: none;
 }
 
-/* Show dropdown on hover */
-.dropdown:hover .dropdown-menu {
-  display: block;
+.search-bar h6 {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
 }
 
-.dropdown-menu {
-  background-color: #1e1e1e;
+.search-input,
+.search-input:focus {
+  box-sizing: border-box;
+  min-width: 600px;
+  max-width: 600px;
+  background-color: #191a19;
+  color: #fff;
+  font-size: 1rem;
+  padding: 0.5rem 0.8rem;
+  margin: 0;
   border: 1px solid #333;
-  min-width: 8rem; /* Reduced width */
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 1000;
-  display: none;
 }
 
-.dropdown-menu-end {
-  left: auto;
-  right: 0;
+.search-input::placeholder {
+  color: #ccc;
 }
 
-.dropdown-item {
-  color: #fff;
-  padding: 0.5rem 1rem;
-  cursor: pointer;
+/* Identity and Account container styling THIS ONE SEEMS TO BE CRITICAL for vertical alignment */
+.identity-account-container {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+  margin: 0;
 }
 
-.dropdown-item:hover, .dropdown-item:focus {
-  background-color: #333;
-  color: #fff;
-}
+
 </style>

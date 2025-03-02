@@ -27,11 +27,15 @@ export default defineComponent({
   flex-grow: 1;
   background-color: #000;
   color: #fff;
-  height: 100vh; /* Changed from min-height to fixed height */
+  /* height: 100vh; */
   overflow: hidden; /* Prevent scrollbars */
 }
 
+
+/* In your AppLayout */
 .header-container {
-  margin-top: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 0; /* This can help eliminate extra space */
 }
 </style>

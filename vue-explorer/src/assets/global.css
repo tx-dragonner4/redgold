@@ -1,0 +1,52 @@
+/* Global styles */
+
+/* Custom scrollbar styles for the entire app */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #121212;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #444;
+}
+
+/* Specific styles for dropdown scrollbars */
+.dropdown-items-container::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.dropdown-items-container::-webkit-scrollbar-track {
+  background: #1a1a1a;
+  border-radius: 3px;
+}
+
+.dropdown-items-container::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 3px;
+}
+
+.dropdown-items-container::-webkit-scrollbar-thumb:hover {
+  background: #444;
+}
+
+/* Target all header elements with a single rule */
+.app-header .btn,
+.app-header .dropdown-item,
+.app-header .explorer-btn,
+.app-header .environment-dropdown,
+.app-header .website-dropdown,
+.app-header .wallet-connection,
+.app-header .dropdowns-container {
+  font-size: 1.0rem !important;
+}

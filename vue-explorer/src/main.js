@@ -1,5 +1,6 @@
 import "bootstrap/dist/css/bootstrap.min.css"
 import "bootstrap"
+import "@/assets/global.css"
 
 import {createApp} from 'vue'
 import {createRouter, createWebHistory} from 'vue-router'
@@ -33,12 +34,27 @@ const routes = [
             { 
                 path: '', 
                 component: AppScreen,
-                beforeEnter: (to, from, next) => {
+                beforeEnter: async (to, from, next) => {
+                    // Wait for wallet initialization to complete
+                    // This ensures localStorage state is properly loaded
+                    await new Promise(resolve => {
+                        const checkInitialized = () => {
+                            if (store.getters.isWalletInitialized) {
+                                resolve();
+                            } else {
+                                setTimeout(checkInitialized, 50);
+                            }
+                        };
+                        checkInitialized();
+                    });
+                    
                     // Check if wallet is connected or skipped
-                    if (store.getters.shouldShowWalletConnect) {
-                        next('/app/connect');
-                    } else {
+                    if (store.getters.isWalletConnected || store.getters.isWalletSkipped) {
+                        // If wallet is connected or user skipped connection, proceed to app
                         next();
+                    } else {
+                        // Otherwise redirect to connect screen
+                        next('/app/connect');
                     }
                 }
             },

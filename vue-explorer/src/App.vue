@@ -52,6 +52,7 @@ html {
   background-color: $body-bg;
   height: 100%; /* Set the HTML height to 100% */
   overflow-x: hidden; /* Prevent horizontal scrollbar */
+  overflow-y: hidden; /* Prevent vertical scrollbar */
 }
 
 body {
@@ -61,6 +62,8 @@ body {
   display: flex; /* Use flexbox layout */
   flex-direction: column; /* Arrange elements in a column */
   overflow-x: hidden; /* Prevent horizontal scrollbar */
+  overflow-y: hidden; /* Prevent vertical scrollbar */
+  background-color: $body-bg; /* Ensure body has the same background color */
 }
 
 #app {
@@ -84,6 +87,34 @@ a {
 
 a:hover {
   background-color: $medium-grey;
+}
+
+/* Additional scrollbar styles specifically for app routes */
+[class*="app-"] ::-webkit-scrollbar,
+.main-content::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+[class*="app-"] ::-webkit-scrollbar-track,
+.main-content::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-track {
+  background: #121212;
+  border-radius: 4px;
+}
+
+[class*="app-"] ::-webkit-scrollbar-thumb,
+.main-content::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 4px;
+}
+
+[class*="app-"] ::-webkit-scrollbar-thumb:hover,
+.main-content::-webkit-scrollbar-thumb:hover,
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: #444;
 }
 
 </style>

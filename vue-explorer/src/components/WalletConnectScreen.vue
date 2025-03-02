@@ -91,54 +91,24 @@ export default defineComponent({
       error.value = '';
       isConnecting.value = true;
       
+      // Clear any localStorage items related to wallet connection
+      localStorage.removeItem('walletConnected');
+      localStorage.removeItem('walletAddress');
+      localStorage.removeItem('walletChainId');
+      localStorage.removeItem('walletType');
+      
+      console.log('Cleared previous wallet connection data');
+      
       try {
         // Connect to the selected wallet
         let result;
         
         // Use the appropriate connection method based on wallet type
-        if (walletId === 'metamask' && window.ethereum) {
-          // Request accounts
-          const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-          const chainId = await window.ethereum.request({ method: 'eth_chainId' });
-          
-          if (accounts && accounts.length > 0) {
-            // Update the store
-            store.commit('setWalletConnected', true);
-            store.commit('setWalletAddress', accounts[0]);
-            store.commit('setWalletChainId', parseInt(chainId, 16));
-            store.commit('setWalletType', 'metamask');
-            
-            // Set up event listeners
-            window.ethereum.on('accountsChanged', (newAccounts) => {
-              if (newAccounts.length === 0) {
-                // User disconnected
-                disconnectWallet();
-              } else {
-                store.commit('setWalletAddress', newAccounts[0]);
-              }
-            });
-            
-            window.ethereum.on('chainChanged', (newChainId) => {
-              store.commit('setWalletChainId', parseInt(newChainId, 16));
-            });
-            
-            window.ethereum.on('disconnect', () => {
-              disconnectWallet();
-            });
-            
-            // Store the provider for later use
-            window.walletProvider = window.ethereum;
-            
-            result = {
-              success: true,
-              address: accounts[0],
-              chainId: parseInt(chainId, 16),
-              walletType: 'metamask'
-            };
-          } else {
-            result = { success: false, error: 'No accounts found' };
-          }
-        } else if (walletId === 'phantom' && window.solana?.isPhantom) {
+        if (walletId === 'metamask') {
+          // Directly connect to MetaMask without showing the modal
+          const { connectMetamask } = await import('../utils/wallet-connect');
+          result = await connectMetamask();
+        } else if (walletId === 'phantom') {
           // Connect to Phantom
           const response = await window.solana.connect();
           const publicKey = response.publicKey.toString();
@@ -155,10 +125,18 @@ export default defineComponent({
               disconnectWallet();
             });
             
-            window.solana.on('accountChanged', () => {
-              // Refresh connection when account changes
-              disconnectWallet();
-              connectWallet().catch(console.error);
+            window.solana.on('accountChanged', async () => {
+              // Mirror the active account change instead of disconnecting
+              try {
+                const response = await window.solana.connect();
+                const publicKey = response.publicKey.toString();
+                if (publicKey) {
+                  store.commit('setWalletAddress', publicKey);
+                  console.log('Updated Phantom wallet address:', publicKey);
+                }
+              } catch (error) {
+                console.error('Error updating Phantom account:', error);
+              }
             });
             
             // Store the provider for later use
@@ -197,10 +175,41 @@ export default defineComponent({
     };
 
     const skipConnection = () => {
+      console.log('Skip connection button clicked');
+      
       // Skip wallet connection but mark as not connected
       store.commit('setWalletSkipped', true);
+      
+      // Save wallet skipped state to localStorage
+      localStorage.setItem('walletSkipped', 'true');
+      
+      // Verify the localStorage value was set
+      console.log('walletSkipped localStorage value:', localStorage.getItem('walletSkipped'));
+      
       router.push('/app');
     };
+    
+    // Watch for wallet connection state changes
+    const isWalletConnected = computed(() => store.getters.isWalletConnected);
+    
+    // If wallet is already connected, redirect to app
+    onMounted(async () => {
+      // Wait for wallet initialization to complete
+      await new Promise(resolve => {
+        const checkInitialized = () => {
+          if (store.getters.isWalletInitialized) {
+            resolve();
+          } else {
+            setTimeout(checkInitialized, 50);
+          }
+        };
+        checkInitialized();
+      });
+      
+      if (isWalletConnected.value) {
+        router.push('/app');
+      }
+    });
 
     return {
       availableWallets,
@@ -215,14 +224,20 @@ export default defineComponent({
 
 <style scoped>
 .wallet-connect-screen {
-  height: calc(100vh - 60px); /* Changed from min-height to height to prevent overflow */
+  position: fixed; /* Use fixed positioning to cover the viewport below the header */
+  top: 60px; /* Start below the header which is 60px tall */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw; /* Use viewport width */
+  height: calc(100vh - 60px); /* Subtract header height from viewport height */
   display: flex;
-  align-items: flex-start; /* Changed from center to flex-start to move box higher */
+  align-items: center; /* Restored to center for vertical alignment */
   justify-content: center;
-  padding-top: 15vh; /* Add padding-top to position the box at a specific height */
   background-color: #000;
   color: #fff;
   overflow: hidden; /* Prevent scrollbar */
+  z-index: 0; /* Ensure it's behind other elements if needed */
 }
 
 .connect-box {

@@ -7,6 +7,7 @@ rustup target add wasm32-unknown-unknown
 # Install wasm-bindgen-cli if not already installed
 cargo install wasm-bindgen-cli
 
+unset RUSTFLAGS
 # Build the wasm package
 cargo build -p redgold-gui --target wasm32-unknown-unknown
 

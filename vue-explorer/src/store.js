@@ -12,6 +12,31 @@ export const store = createStore({
         walletAddress: null, // Connected wallet address
         walletChainId: null, // Connected wallet chain ID
         walletType: null, // Type of connected wallet (metamask, phantom, walletconnect, etc.)
+        walletInitialized: false, // Whether wallet state has been initialized from localStorage,
+        
+        // Portfolio management
+        activePortfolio: null,
+        portfolios: [
+            { id: '1', name: 'Balanced Growth Portfolio' },
+            { id: '2', name: 'Conservative Portfolio' },
+            { id: '3', name: 'Aggressive Growth Portfolio' }
+        ],
+        
+        // Identity management
+        activeIdentity: null,
+        identities: [
+            { id: '1', name: 'Personal' },
+            { id: '2', name: 'Business' }
+        ],
+        
+        // Account management
+        activeAccount: null,
+        accounts: [
+            { id: '1', identityId: '1', name: 'Main Account' },
+            { id: '2', identityId: '1', name: 'Savings' },
+            { id: '3', identityId: '2', name: 'Operations' },
+            { id: '4', identityId: '2', name: 'Investment' }
+        ]
     },
     getters: {
         // Getter for btcExchangeRate
@@ -44,6 +69,36 @@ export const store = createStore({
         },
         getWalletType: (state) => {
             return state.walletType;
+        },
+        isWalletInitialized: (state) => {
+            return state.walletInitialized;
+        },
+        
+        // Portfolio getters
+        getActivePortfolio: (state) => {
+            return state.activePortfolio;
+        },
+        getPortfolios: (state) => {
+            return state.portfolios;
+        },
+        
+        // Identity getters
+        getActiveIdentity: (state) => {
+            return state.activeIdentity;
+        },
+        getIdentities: (state) => {
+            return state.identities;
+        },
+        
+        // Account getters
+        getActiveAccount: (state) => {
+            return state.activeAccount;
+        },
+        getAccounts: (state) => {
+            return state.accounts;
+        },
+        getAccountsByIdentity: (state) => (identityId) => {
+            return state.accounts.filter(account => account.identityId === identityId);
         }
     },
     mutations: {
@@ -79,6 +134,35 @@ export const store = createStore({
         },
         setWalletType(state, type) {
             state.walletType = type;
+        },
+        setWalletInitialized(state, isInitialized) {
+            state.walletInitialized = isInitialized;
+        },
+        
+        // Portfolio mutations
+        setActivePortfolio(state, portfolio) {
+            state.activePortfolio = portfolio;
+        },
+        addPortfolio(state, portfolio) {
+            state.portfolios.push(portfolio);
+        },
+        
+        // Identity mutations
+        setActiveIdentity(state, identity) {
+            state.activeIdentity = identity;
+            // When changing identity, reset active account
+            state.activeAccount = null;
+        },
+        addIdentity(state, identity) {
+            state.identities.push(identity);
+        },
+        
+        // Account mutations
+        setActiveAccount(state, account) {
+            state.activeAccount = account;
+        },
+        addAccount(state, account) {
+            state.accounts.push(account);
         }
     },
     actions: {
