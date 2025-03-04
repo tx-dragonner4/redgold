@@ -343,15 +343,15 @@ export const store = createStore({
         
         // Config mutations
         setConfigData(state, config) {
-            state.configData = config;
-            state.configEmpty = !config || Object.keys(config).length === 0;
+            // Create a deep copy to break reactivity chain
+            const configCopy = JSON.parse(JSON.stringify(config || {}));
             
-            // Store in localStorage
-            if (config) {
-                localStorage.setItem('configData', JSON.stringify(config));
-            } else {
-                localStorage.setItem('configData', JSON.stringify({}));
-            }
+            // Update state with the copy
+            state.configData = configCopy;
+            state.configEmpty = !configCopy || Object.keys(configCopy).length === 0;
+            
+            // Store in localStorage using the copy
+            localStorage.setItem('configData', JSON.stringify(configCopy));
         },
         
         // Demo state mutations

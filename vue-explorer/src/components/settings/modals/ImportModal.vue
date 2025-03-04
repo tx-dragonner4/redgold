@@ -35,7 +35,7 @@
               rows="6"
               v-model="importConfigText"
               placeholder="Paste your configuration here..."
-              @input="validateImportConfig"
+              @input="debounceValidate"
             ></textarea>
           </div>
           <div v-if="importResult" class="mt-2">
@@ -82,7 +82,8 @@
 </template>
 
 <script>
-import { defineComponent, ref, watch } from 'vue';
+import { defineComponent, ref, watch, nextTick } from 'vue';
+import { useStore } from 'vuex';
 
 export default defineComponent({
   name: 'ImportModal',
@@ -92,12 +93,25 @@ export default defineComponent({
       required: true
     }
   },
-  emits: ['close', 'import'],
+  emits: ['close'],
   setup(props, { emit }) {
     const importConfigText = ref('');
     const overwriteMode = ref(false);
     const importResult = ref(null);
     const showConfirmDialog = ref(false);
+    const validateTimeout = ref(null);
+  // Add this inside the setup function
+
+      // Add this inside the setup function
+    const debounceValidate = () => {
+      if (validateTimeout.value) {
+        clearTimeout(validateTimeout.value);
+      }
+      validateTimeout.value = setTimeout(() => {
+        validateImportConfig();
+      }, 300);
+    };
+
 
     // Reset state when modal is opened/closed
     watch(() => props.show, (newVal) => {
@@ -108,6 +122,9 @@ export default defineComponent({
       }
     });
 
+    // Get store
+    const store = useStore();
+    
     const validateImportConfig = () => {
       try {
         if (!importConfigText.value.trim()) {
@@ -115,32 +132,78 @@ export default defineComponent({
           return;
         }
         
-        let parsedConfig;
         const trimmedConfig = importConfigText.value.trim();
         
-        // Try to parse as JSON
+        // Check if WASM is loaded
+        if (!store.state.wasm) {
+          importResult.value = {
+            success: false,
+            message: 'WASM module not loaded. Please try again later.',
+            error: 'WASM module not available'
+          };
+          return;
+        }
+        
+        // Try to parse as JSON first
         try {
-          parsedConfig = JSON.parse(trimmedConfig);
+          const parsedConfig = JSON.parse(trimmedConfig);
           importResult.value = {
             success: true,
             message: 'Valid JSON configuration',
             data: parsedConfig
           };
+          return;
         } catch (jsonError) {
-          // If JSON parsing fails, try TOML
-          try {
-            // Simple TOML parsing for basic key-value pairs
-            if (trimmedConfig.includes('=') && !trimmedConfig.startsWith('{')) {
-              parsedConfig = parseToml(trimmedConfig);
+          // If JSON parsing fails, use the WASM binding to parse TOML
+          if (trimmedConfig.includes('=') && !trimmedConfig.startsWith('{')) {
+            try {
+              // Use the WASM binding to parse TOML
+              const result = store.state.wasm.parse_config_data(trimmedConfig);
+              
+              // Check if the result is an error (ErrorInfo)
+              if (result && typeof result === 'object' && result.code !== undefined) {
+                // This is an ErrorInfo object
+                importResult.value = {
+                  success: false,
+                  message: `Invalid configuration: ${result.description || result.message || 'Unknown error'}`,
+                  error: result.description_extended || result.message || 'Validation failed'
+                };
+              } else if (result === "undefined" || result === undefined) {
+                // Handle undefined result
+                importResult.value = {
+                  success: false,
+                  message: 'Invalid configuration: WASM parser returned undefined',
+                  error: 'WASM parser returned undefined'
+                };
+              } else {
+                // Valid config - parse the JSON string returned by the WASM function
+                try {
+                  // Make sure we have a string to parse
+                  const resultStr = typeof result === 'string' ? result : JSON.stringify(result);
+                  const parsedConfig = JSON.parse(resultStr);
+                  importResult.value = {
+                    success: true,
+                    message: 'Valid TOML configuration',
+                    data: parsedConfig
+                  };
+                } catch (parseError) {
+                  console.error('Error parsing WASM result:', parseError, 'Result was:', result);
+                  importResult.value = {
+                    success: false,
+                    message: `Error parsing configuration: ${parseError.message}`,
+                    error: parseError.message
+                  };
+                }
+              }
+            } catch (tomlError) {
+              console.error('TOML parsing error:', tomlError);
               importResult.value = {
-                success: true,
-                message: 'Valid TOML configuration',
-                data: parsedConfig
+                success: false,
+                message: `Error validating TOML configuration: ${tomlError.message}`,
+                error: tomlError.message
               };
-            } else {
-              throw new Error('Not valid TOML format');
             }
-          } catch (tomlError) {
+          } else {
             importResult.value = {
               success: false,
               message: 'Invalid configuration format. Please provide valid JSON or TOML.',
@@ -156,74 +219,38 @@ export default defineComponent({
         };
       }
     };
-
-    // Simple TOML parser for basic structures
-    const parseToml = (tomlString) => {
-      const lines = tomlString.split('\n');
-      const result = {};
-      let currentSection = result;
-      let currentSectionPath = [];
-
-      for (const line of lines) {
-        const trimmedLine = line.trim();
-        
-        // Skip empty lines and comments
-        if (!trimmedLine || trimmedLine.startsWith('#')) continue;
-        
-        // Section headers
-        if (trimmedLine.startsWith('[') && trimmedLine.endsWith(']')) {
-          const sectionName = trimmedLine.slice(1, -1).trim();
-          currentSectionPath = sectionName.split('.');
-          
-          // Create nested objects for the section path
-          currentSection = result;
-          for (const part of currentSectionPath) {
-            if (!currentSection[part]) currentSection[part] = {};
-            currentSection = currentSection[part];
-          }
-          continue;
-        }
-        
-        // Key-value pairs
-        const equalPos = trimmedLine.indexOf('=');
-        if (equalPos !== -1) {
-          const key = trimmedLine.slice(0, equalPos).trim();
-          let value = trimmedLine.slice(equalPos + 1).trim();
-          
-          // Parse the value
-          if (value.startsWith('"') && value.endsWith('"')) {
-            // String
-            value = value.slice(1, -1);
-          } else if (value === 'true' || value === 'false') {
-            // Boolean
-            value = value === 'true';
-          } else if (!isNaN(Number(value))) {
-            // Number
-            value = Number(value);
-          } else if (value.startsWith('[') && value.endsWith(']')) {
-            // Array (simple implementation)
-            value = value.slice(1, -1).split(',').map(v => {
-              const trimmed = v.trim();
-              if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
-                return trimmed.slice(1, -1);
-              }
-              return trimmed;
-            });
-          }
-          
-          currentSection[key] = value;
-        }
-      }
-      
-      return result;
-    };
     
+    // Wrap the import function in a try-catch to handle any errors
     const importConfig = () => {
-      if (importResult.value && importResult.value.success) {
-        emit('import', {
-          config: importResult.value.data,
-          overwrite: overwriteMode.value
-        });
+      try {
+        // Create a non-reactive copy of the data to break reactivity chains
+        const importedConfig = JSON.parse(JSON.stringify(importResult.value.data));
+        
+        // Get current config from store - also as a non-reactive copy
+        const currentConfig = JSON.parse(JSON.stringify(store.getters.getConfigData || {}));
+        
+        // Determine final config based on overwrite mode
+        let finalConfig;
+        if (overwriteMode.value) {
+          finalConfig = importedConfig;
+        } else {
+          // Use WASM to merge configs
+          const mergedConfigStr = store.state.wasm.merge_config_data(
+            JSON.stringify(importedConfig),
+            JSON.stringify(currentConfig),
+          );
+          finalConfig = JSON.parse(mergedConfigStr);
+        }
+
+        // Close modal first to prevent any reactivity issues
+        emit('close');
+        
+        // Use setTimeout to break the reactivity chain
+        setTimeout(() => {
+          store.commit('setConfigData', finalConfig);
+        }, 0);
+      } catch (error) {
+        console.error('Error importing configuration:', error);
       }
     };
     
@@ -245,7 +272,8 @@ export default defineComponent({
       importResult,
       validateImportConfig,
       importConfig,
-      confirmToggleOverwrite
+      confirmToggleOverwrite,
+      debounceValidate  // Add this line to expose the function
     };
   }
 });

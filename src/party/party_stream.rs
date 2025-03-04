@@ -38,7 +38,7 @@ impl PartyEventBuilder for PartyEvents {
     }
 
     fn handle_external_event(&mut self, e: &AddressEvent, time: i64, ec: &AddressEvent, t: &ExternalTimedTransaction) -> RgResult<()> {
-        println!("Handle external");
+        // println!("Handle external");
         if ec.incoming() {
 
             // First check if this matches a pending stake event.
@@ -46,7 +46,7 @@ impl PartyEventBuilder for PartyEvents {
 
 
             if self.pending_external_staking_txs.len() > 1 {
-                info!("Pending external staking txs: {}", self.pending_external_staking_txs.len());
+                // info!("Pending external staking txs: {}", self.pending_external_staking_txs.len());
             }
             if !expected {
 

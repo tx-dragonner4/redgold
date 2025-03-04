@@ -1,4 +1,5 @@
 use crate::core::relay::Relay;
+use redgold_schema::errors::helpers::WithMetrics;
 use redgold_schema::structs::{Address, ErrorInfo, Hash, Input, ObservationProof, Output, PartitionInfo, PublicKey, ResolveHashRequest, Transaction};
 use redgold_schema::message::Response;
 use redgold_schema::message::Request;
@@ -18,7 +19,7 @@ use redgold_schema::fee_validator::ResolvedTransactionFeeValidator;
 // use crate::genesis::create_test_genesis_transaction;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
-use redgold_schema::observability::errors::EnhanceErrorInfo;
+use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::proto_serde::ProtoHashable;
 use redgold_schema::{error_info, ErrorInfoContext, RgResult, SafeOption};
 use tokio::runtime::Runtime;
@@ -120,6 +121,8 @@ pub async fn resolve_transaction_hash(
 
     for result in results {
         if let Some(pk) = result
+            .log_error()
+            .with_err_count("redgold_transaction_resolve_hash_errors")
             .as_ref()
             .ok()
             .and_then(|r| r.proof.as_ref().and_then(|p| p.public_key.clone())) {
@@ -134,7 +137,7 @@ pub async fn resolve_transaction_hash(
                         peer_invalid_index.insert(pk);
                     }
                 }
-                Err(_) => {
+                Err(e) => {
                     metrics::counter!("redgold.transaction.resolve.input.errors").increment(1);
                 }
             }
@@ -179,6 +182,8 @@ pub async fn resolve_input(
     let u = utxo_id;
     let hash = u.transaction_hash.safe_get_msg("Missing transaction hash on input")?;
 
+
+    let utxo_hex = hash.hex();
     // TODO this check can be skipped if we check our XOR distance first.
     // Check if we have the parent transaction stored locally
     let res_terr = relay.ds.transaction_store.query_maybe_transaction(hash).await?;
@@ -247,8 +252,14 @@ pub async fn resolve_input(
 
         let utxo_invalid = peer_valid_index.is_empty() && !internal_valid_index;
         if utxo_invalid && check_liveness {
-            return Err(ErrorInfo::error_info("No peers considered UTXO valid"))
-                .with_detail("utxo_id", u.json_or());
+            return Err(ErrorInfo::error_info("No peers considered UTXO valid and it is not locally valid"))
+                .with_detail("utxo_id", u.json_or())
+                .with_detail("internal_accepted", internal_accepted.to_string())
+                .with_detail("check_liveness", check_liveness.to_string())
+                .with_detail("utxo_id_hash", utxo_hex)
+                .with_detail("internal_valid_index", internal_valid_index.to_string())
+                .with_detail("peer_valid_index", peer_valid_index.len().to_string())
+                .with_detail("peer_invalid_index", peer_invalid_index.len().to_string());
         }
 
     }
@@ -389,6 +400,7 @@ pub async fn resolve_transaction(tx: &Transaction, relay: Relay
             .await.map_err(|e| error_info(e.to_string()))}
             .map_err(|mut e| {
                 e.with_detail("invocation", "resolve_transaction_async_input");
+                e.with_detail("current_tx_hash", tx.calculate_hash().hex());
                 e
             })
     ).collect_vec()).await {

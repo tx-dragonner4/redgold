@@ -262,8 +262,15 @@ impl TransactionProcessContext {
         let result_or_error = {
             let result = match self.immediate_validation(&transaction_message.transaction).await {
                 Ok(_) => {
-                    let res = self.process(transaction_message.transaction.clone(), current_time, request_uuid).await
-                        .with_detail("transaction", transaction_message.transaction.json_or());
+                    let res = self.process(transaction_message.transaction.clone(), current_time, request_uuid.clone()).await
+                        .with_detail("transaction", transaction_message.transaction.json_or())
+                        .with_detail("current_tx_hash", transaction_hash.clone())
+                        .with_detail("request_uuid", request_uuid.clone())
+                        .with_detail("node_id", node_id.clone())
+                        .with_detail("input_address", input_address.clone())
+                        .with_detail("output_address", output_address.clone())
+                        .with_detail("transaction_time", transaction_time.to_string())
+                        .with_detail("current_time", current_time.to_string());
                     res
                 }
                 Err(e) => {

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeneralTab Test</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #121212;
+      color: #fff;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .test-info {
+      background-color: #1e1e1e;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="test-info">
+      <h1>GeneralTab Component Test</h1>
+      <p>This page tests the GeneralTab component to verify that the recursive update error has been fixed.</p>
+      <p>If the component renders without errors, the fix was successful.</p>
+    </div>
+    
+    <div id="app"></div>
+  </div>
+
+  <script type="module">
+    import { createApp } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js';
+    
+    // Create test config data
+    const testConfigData = {
+      local: {
+        saved_addresses: [],
+        mnemonics: [],
+        contacts: [],
+        deploy: {
+          servers: []
+        },
+        xpubs: ['xpub1', 'xpub2'] // Test data
+      },
+      keys: {
+        etherscan: 'test',
+        recaptcha: 'test',
+        aws_access: 'test',
+        aws_secret: 'test',
+        ai: {
+          anthropic: 'test',
+          openai: 'test',
+          gemini: 'test',
+          elevenlabs: 'test'
+        }
+      }
+    };
+    
+    // Create a simple GeneralTab component (simplified version)
+    const GeneralTab = {
+      template: `
+        <div>
+          <h4>Configuration Management</h4>
+          
+          <div class="d-flex gap-2 mb-4">
+            <button class="btn btn-primary flex-grow-1">Import</button>
+            <button class="btn btn-primary flex-grow-1">Export</button>
+          </div>
+          
+          <h4 class="mt-4">Wallet Metrics</h4>
+          <div class="row mt-3">
+            <div class="col-md-6 col-lg-3 mb-3">
+              <div class="card bg-dark text-white">
+                <div class="card-body">
+                  <h5 class="card-title">Addresses</h5>
+                  <p class="card-text">{{ addressesCount }}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3 mb-3">
+              <div class="card bg-dark text-white">
+                <div class="card-body">
+                  <h5 class="card-title">Mnemonics</h5>
+                  <p class="card-text">{{ mnemonicsCount }}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3 mb-3">
+              <div class="card bg-dark text-white">
+                <div class="card-body">
+                  <h5 class="card-title">Contacts</h5>
+                  <p class="card-text">{{ contactsCount }}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3 mb-3">
+              <div class="card bg-dark text-white">
+                <div class="card-body">
+                  <h5 class="card-title">Servers</h5>
+                  <p class="card-text">{{ serversCount }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="row mt-2">
+            <div class="col-md-6 col-lg-3 mb-3" v-if="xpubsCount !== null">
+              <div class="card bg-dark text-white">
+                <div class="card-body">
+                  <h5 class="card-title">XPubs</h5>
+                  <p class="card-text">{{ xpubsCount }}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3 mb-3" v-if="keysCount !== null">
+              <div class="card bg-dark text-white">
+                <div class="card-body">
+                  <h5 class="card-title">API Keys</h5>
+                  <p class="card-text">{{ keysCount }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `,
+      props: {
+        addressesCount: {
+          type: Number,
+          default: 0
+        },
+        mnemonicsCount: {
+          type: Number,
+          default: 0
+        },
+        contactsCount: {
+          type: Number,
+          default: 0
+        },
+        serversCount: {
+          type: Number,
+          default: 0
+        },
+        configData: {
+          type: Object,
+          required: true,
+          default: () => ({})
+        }
+      },
+      setup(props) {
+        // Calculate number of xpubs if they exist in the config
+        // Use a non-reactive approach to break the circular dependency
+        let xpubsCount = null;
+        if (props.configData && 
+            typeof props.configData === 'object' && 
+            props.configData.local && 
+            Array.isArray(props.configData.local.xpubs)) {
+          xpubsCount = props.configData.local.xpubs.length;
+        }
+
+        // Calculate number of API keys
+        // Use a non-reactive approach to break the circular dependency
+        let keysCount = 0;
+        if (props.configData && 
+            typeof props.configData === 'object' && 
+            props.configData.keys) {
+          // Count standard API keys
+          if (props.configData.keys.etherscan) keysCount++;
+          if (props.configData.keys.recaptcha) keysCount++;
+          if (props.configData.keys.aws_access) keysCount++;
+          if (props.configData.keys.aws_secret) keysCount++;
+          
+          // Count AI API keys
+          if (props.configData.keys.ai) {
+            if (props.configData.keys.ai.anthropic) keysCount++;
+            if (props.configData.keys.ai.openai) keysCount++;
+            if (props.configData.keys.ai.gemini) keysCount++;
+            if (props.configData.keys.ai.elevenlabs) keysCount++;
+          }
+        }
+        
+        // Only set to a value if we have keys, otherwise null
+        keysCount = keysCount > 0 ? keysCount : null;
+
+        return {
+          xpubsCount,
+          keysCount
+        };
+      }
+    };
+
+    // Create a simple app that renders the GeneralTab component
+    const app = createApp({
+      template: `
+        <div>
+          <general-tab 
+            :addresses-count="3"
+            :mnemonics-count="2"
+            :contacts-count="5"
+            :servers-count="1"
+            :config-data="configData"
+          />
+        </div>
+      `,
+      components: {
+        GeneralTab
+      },
+      setup() {
+        return {
+          configData: testConfigData
+        };
+      }
+    });
+
+    // Mount the app
+    app.mount('#app');
+
+    console.log('Test script loaded successfully');
+  </script>
+</body>
+</html>

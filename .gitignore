@@ -78,3 +78,5 @@ vue-explorer/src/wasm/redgold_gui.js
 vue-explorer/src/wasm/redgold_gui.wasm
 vue-explorer/src/wasm/redgold_gui.wasm..d.ts
 vue-explorer/src/wasm
+.ai
+.metals

@@ -117,7 +117,7 @@
 </template>
 
 <script>
-import { defineComponent, computed } from 'vue';
+import { defineComponent } from 'vue';
 
 export default defineComponent({
   name: 'GeneralTab',
@@ -140,40 +140,45 @@ export default defineComponent({
     },
     configData: {
       type: Object,
+      required: true,
       default: () => ({})
     }
   },
   setup(props) {
+    // Create a non-reactive copy of the config data to break reactivity chains
+    const configDataCopy = JSON.parse(JSON.stringify(props.configData || {}));
+    
     // Calculate number of xpubs if they exist in the config
-    const xpubsCount = computed(() => {
-      if (props.configData && props.configData.local && props.configData.local.xpubs) {
-        return props.configData.local.xpubs.length;
-      }
-      return null;
-    });
+    let xpubsCount = null;
+    if (configDataCopy && 
+        typeof configDataCopy === 'object' && 
+        configDataCopy.local && 
+        Array.isArray(configDataCopy.local.xpubs)) {
+      xpubsCount = configDataCopy.local.xpubs.length;
+    }
 
     // Calculate number of API keys
-    const keysCount = computed(() => {
-      let count = 0;
+    let keysCount = 0;
+    if (configDataCopy && 
+        typeof configDataCopy === 'object' && 
+        configDataCopy.keys) {
+      // Count standard API keys
+      if (configDataCopy.keys.etherscan) keysCount++;
+      if (configDataCopy.keys.recaptcha) keysCount++;
+      if (configDataCopy.keys.aws_access) keysCount++;
+      if (configDataCopy.keys.aws_secret) keysCount++;
       
-      if (props.configData && props.configData.keys) {
-        // Count standard API keys
-        if (props.configData.keys.etherscan) count++;
-        if (props.configData.keys.recaptcha) count++;
-        if (props.configData.keys.aws_access) count++;
-        if (props.configData.keys.aws_secret) count++;
-        
-        // Count AI API keys
-        if (props.configData.keys.ai) {
-          if (props.configData.keys.ai.anthropic) count++;
-          if (props.configData.keys.ai.openai) count++;
-          if (props.configData.keys.ai.gemini) count++;
-          if (props.configData.keys.ai.elevenlabs) count++;
-        }
+      // Count AI API keys
+      if (configDataCopy.keys.ai) {
+        if (configDataCopy.keys.ai.anthropic) keysCount++;
+        if (configDataCopy.keys.ai.openai) keysCount++;
+        if (configDataCopy.keys.ai.gemini) keysCount++;
+        if (configDataCopy.keys.ai.elevenlabs) keysCount++;
       }
-      
-      return count > 0 ? count : null;
-    });
+    }
+    
+    // Only set to a value if we have keys, otherwise null
+    keysCount = keysCount > 0 ? keysCount : null;
 
     return {
       xpubsCount,

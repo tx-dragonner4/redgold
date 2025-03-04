@@ -63,6 +63,7 @@
 
 <script>
 import { defineComponent, ref, watch } from 'vue';
+import { useStore } from 'vuex';
 
 export default defineComponent({
   name: 'ExportModal',
@@ -73,11 +74,13 @@ export default defineComponent({
     },
     configData: {
       type: Object,
-      required: true
+      required: true,
+      default: () => ({})
     }
   },
   emits: ['close'],
   setup(props) {
+    const store = useStore();
     const exportConfigText = ref('');
     const exportFormat = ref('json');
     const includeSecrets = ref(false);
@@ -122,8 +125,26 @@ export default defineComponent({
         if (exportFormat.value === 'json') {
           exportConfigText.value = JSON.stringify(configToExport, null, 2);
         } else {
-          // Simple TOML conversion (in a real app, use a TOML library)
-          exportConfigText.value = JSON.stringify(configToExport, null, 2);
+          // Use the WASM binding to convert to TOML
+          try {
+            const configJson = JSON.stringify(configToExport);
+            const tomlResult = store.state.wasm.export_config_to_toml(configJson);
+            
+            // Check if the result is an error or undefined
+            if (!tomlResult || tomlResult === "undefined") {
+              throw new Error("WASM returned undefined result");
+            } else if (typeof tomlResult === 'object' && tomlResult.code !== undefined) {
+              // This is an ErrorInfo object
+              throw new Error(`Failed to convert to TOML: ${tomlResult.description || tomlResult.message || 'Unknown error'}`);
+            }
+            
+            exportConfigText.value = tomlResult;
+          } catch (error) {
+            console.error("TOML conversion error:", error);
+            // Fallback to JSON if TOML conversion fails
+            exportConfigText.value = JSON.stringify(configToExport, null, 2) + 
+              "\n\n// Note: TOML conversion failed, showing JSON instead. Error: " + error.message;
+          }
         }
       } catch (error) {
         exportConfigText.value = `Error generating export: ${error.message}`;
@@ -157,15 +178,13 @@ export default defineComponent({
       }
     };
 
-    // Watch for changes to props or state
-    watch([() => props.configData, exportFormat, includeSecrets], () => {
-      updateExportText();
-    }, { immediate: true, deep: true });
-
-    // Watch for modal visibility
+    // Watch for modal visibility only
     watch(() => props.show, (newVal) => {
       if (newVal) {
-        updateExportText();
+        // Use setTimeout to break reactivity chain
+        setTimeout(() => {
+          updateExportText();
+        }, 0);
       }
     });
 

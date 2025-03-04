@@ -83,8 +83,8 @@
                 <KeysTab 
                   :keys="keys"
                   :ai-keys="aiKeys"
-                  @update:keys="keys = $event"
-                  @update:aiKeys="aiKeys = $event"
+                  @update:keys="updateKeys"
+                  @update:aiKeys="updateAiKeys"
                 />
               </div>
               
@@ -101,7 +101,7 @@
               <div v-if="activeTab === 'email'" class="tab-pane fade show active">
                 <EmailTab 
                   :email="email"
-                  @update:email="email = $event"
+                  @update:email="updateEmail"
                 />
               </div>
 
@@ -165,9 +165,9 @@
     <ImportModal 
       :show="showImportModal"
       @close="showImportModal = false"
-      @import="importConfig"
+      
     />
-    
+    <!-- @import-success="handleImportSuccess" -->
     <ExportModal 
       :show="showExportModal"
       :config-data="configData"
@@ -177,7 +177,7 @@
 </template>
 
 <script>
-import { defineComponent, ref, computed, onMounted, watch } from 'vue';
+import { defineComponent, ref, computed, onMounted, watch, nextTick } from 'vue';
 import { useStore } from 'vuex';
 
 // Import tab components
@@ -221,7 +221,7 @@ export default defineComponent({
     const activeTab = ref('general');
     
     // Config data from store
-    const configData = computed(() => store.getters.getConfigData || {});
+    const configData = computed(() => store.getters.getConfigData);
     
     // Keys state
     const keys = ref({
@@ -295,117 +295,123 @@ export default defineComponent({
     const overwriteMode = ref(false);
     const importResult = ref(null);
     
-    // Initialize data from store
-    const initializeFromConfig = () => {
-      const config = configData.value;
-      
-      // Check if config is an error object
-      if (config && typeof config === 'object' && config.message !== undefined) {
-        console.error('Config data is an error object:', config);
-        return; // Don't initialize from an error object
-      }
-      
-      // Initialize keys
-      if (config.keys) {
-        keys.value = {
-          etherscan: config.keys.etherscan || '',
-          recaptcha: config.keys.recaptcha || '',
-          aws_access: config.keys.aws_access || '',
-          aws_secret: config.keys.aws_secret || ''
-        };
-        
-        // Initialize AI keys
-        if (config.keys.ai) {
-          aiKeys.value = {
-            anthropic: config.keys.ai.anthropic || '',
-            openai: config.keys.ai.openai || '',
-            gemini: config.keys.ai.gemini || '',
-            elevenlabs: config.keys.ai.elevenlabs || ''
-          };
-        }
-      }
-      
-      // Initialize email settings
-      if (config.email) {
-        email.value = {
-          from: config.email.from || '',
-          to: config.email.to || ''
-        };
-      }
-      
-      // Initialize saved addresses
-      if (config.local && config.local.saved_addresses) {
-        savedAddresses.value = [...config.local.saved_addresses];
-      }
-      
-      // Initialize mnemonics
-      if (config.local && config.local.mnemonics) {
-        mnemonics.value = [...config.local.mnemonics];
-      }
-      
-      // Initialize contacts
-      if (config.local && config.local.contacts) {
-        contacts.value = [...config.local.contacts];
-      }
-      
-      // Initialize deployment servers
-      if (config.local && config.local.deploy && config.local.deploy.servers) {
-        deploymentServers.value = [...config.local.deploy.servers];
-      }
-    };
+    // Flag to prevent initialization during updates
+    const isUpdating = ref(false);
     
-    // Save config to store
-    const saveConfig = () => {
-      const newConfig = { ...configData.value };
+    // Flag to track initialization
+    const isInitialized = ref(false);
+    
+    // Manual save method to be called explicitly
+    const saveToStore = () => {
+      // Don't save if we're still initializing or updating
+      if (!isInitialized.value || isUpdating.value) {
+        console.log('Skipping save during initialization/update');
+        return;
+      }
       
-      // Ensure necessary objects exist
-      if (!newConfig.keys) newConfig.keys = {};
-      if (!newConfig.keys.ai) newConfig.keys.ai = {};
-      if (!newConfig.email) newConfig.email = {};
-      if (!newConfig.local) newConfig.local = {};
-      if (!newConfig.local.deploy) newConfig.local.deploy = {};
-      
-      // Update keys
-      newConfig.keys.etherscan = keys.value.etherscan;
-      newConfig.keys.recaptcha = keys.value.recaptcha;
-      newConfig.keys.aws_access = keys.value.aws_access;
-      newConfig.keys.aws_secret = keys.value.aws_secret;
-      
-      // Update AI keys
-      newConfig.keys.ai = {
-        anthropic: aiKeys.value.anthropic,
-        openai: aiKeys.value.openai,
-        gemini: aiKeys.value.gemini,
-        elevenlabs: aiKeys.value.elevenlabs
+      console.log('Saving to store');
+      const newConfig = {
+        keys: {
+          etherscan: keys.value.etherscan,
+          recaptcha: keys.value.recaptcha,
+          aws_access: keys.value.aws_access,
+          aws_secret: keys.value.aws_secret,
+          ai: {
+            anthropic: aiKeys.value.anthropic,
+            openai: aiKeys.value.openai,
+            gemini: aiKeys.value.gemini,
+            elevenlabs: aiKeys.value.elevenlabs
+          }
+        },
+        email: {
+          from: email.value.from,
+          to: email.value.to
+        },
+        local: {
+          saved_addresses: [...savedAddresses.value],
+          mnemonics: [...mnemonics.value],
+          contacts: [...contacts.value],
+          deploy: {
+            servers: [...deploymentServers.value]
+          }
+        }
       };
       
-      // Update email settings
-      newConfig.email = {
-        from: email.value.from,
-        to: email.value.to
-      };
-      
-      // Update saved addresses
-      newConfig.local.saved_addresses = [...savedAddresses.value];
-      
-      // Update mnemonics
-      newConfig.local.mnemonics = [...mnemonics.value];
-      
-      // Update contacts
-      newConfig.local.contacts = [...contacts.value];
-      
-      // Update deployment servers
-      if (!newConfig.local.deploy) newConfig.local.deploy = {};
-      newConfig.local.deploy.servers = [...deploymentServers.value];
-      
-      // Save to store
       store.commit('setConfigData', newConfig);
     };
     
-    // Watch for changes and save to store
-    watch([keys, aiKeys, email, savedAddresses, mnemonics, contacts, deploymentServers], () => {
-      saveConfig();
-    }, { deep: true });
+    // Initialize data from config
+    const initializeFromConfig = () => {
+      isUpdating.value = true;
+      try {
+        const config = store.getters.getConfigData;
+        
+        // Initialize keys
+        if (config.keys) {
+          keys.value = {
+            etherscan: config.keys.etherscan || '',
+            recaptcha: config.keys.recaptcha || '',
+            aws_access: config.keys.aws_access || '',
+            aws_secret: config.keys.aws_secret || ''
+          };
+          
+          if (config.keys.ai) {
+            aiKeys.value = {
+              anthropic: config.keys.ai.anthropic || '',
+              openai: config.keys.ai.openai || '',
+              gemini: config.keys.ai.gemini || '',
+              elevenlabs: config.keys.ai.elevenlabs || ''
+            };
+          }
+        }
+        
+        // Initialize email settings
+        if (config.email) {
+          email.value = {
+            from: config.email.from || '',
+            to: config.email.to || ''
+          };
+        }
+        
+        // Initialize saved addresses
+        if (config.local?.saved_addresses) {
+          savedAddresses.value = [...config.local.saved_addresses];
+        }
+        
+        // Initialize mnemonics
+        if (config.local?.mnemonics) {
+          mnemonics.value = [...config.local.mnemonics];
+        }
+        
+        // Initialize contacts
+        if (config.local?.contacts) {
+          contacts.value = [...config.local.contacts];
+        }
+        
+        // Initialize deployment servers
+        if (config.local?.deploy?.servers) {
+          deploymentServers.value = [...config.local.deploy.servers];
+        }
+      } finally {
+        isUpdating.value = false;
+      }
+    };
+    
+    // Methods to update local state and save to store
+    const updateKeys = (newKeys) => {
+      keys.value = newKeys;
+      saveToStore();
+    };
+    
+    const updateAiKeys = (newAiKeys) => {
+      aiKeys.value = newAiKeys;
+      saveToStore();
+    };
+    
+    const updateEmail = (newEmail) => {
+      email.value = newEmail;
+      saveToStore();
+    };
     
     // Address methods
     const addAddress = () => {
@@ -427,13 +433,13 @@ export default defineComponent({
         showAddAddressModal.value = false;
         
         // Save config
-        saveConfig();
+        saveToStore();
       }
     };
     
     const removeAddress = (index) => {
       savedAddresses.value.splice(index, 1);
-      saveConfig();
+      saveToStore();
     };
     
     // Mnemonic methods
@@ -458,13 +464,13 @@ export default defineComponent({
         showAddMnemonicModal.value = false;
         
         // Save config
-        saveConfig();
+        saveToStore();
       }
     };
     
     const removeMnemonic = (index) => {
       mnemonics.value.splice(index, 1);
-      saveConfig();
+      saveToStore();
     };
     
     // Contact methods
@@ -485,13 +491,13 @@ export default defineComponent({
         showAddContactModal.value = false;
         
         // Save config
-        saveConfig();
+        saveToStore();
       }
     };
     
     const removeContact = (index) => {
       contacts.value.splice(index, 1);
-      saveConfig();
+      saveToStore();
     };
     
     // Server methods
@@ -522,118 +528,25 @@ export default defineComponent({
         showAddServerModal.value = false;
         
         // Save config
-        saveConfig();
+        saveToStore();
       }
     };
     
     const removeServer = (index) => {
       deploymentServers.value.splice(index, 1);
-      saveConfig();
+      saveToStore();
     };
     
     // Import/Export methods
-    const validateImportConfig = () => {
-      try {
-        if (!importConfigText.value.trim()) {
-          importResult.value = null;
-          return;
-        }
-        
-        // Use the WASM binding to parse and validate the config
-        const result = store.state.wasm.parse_config_data(importConfigText.value);
-        
-        // Check if the result is an error (ErrorInfo)
-        if (result && result.code !== undefined) {
-          // This is an ErrorInfo object
-          importResult.value = {
-            success: false,
-            message: `Invalid configuration: ${result.description || result.message || 'Unknown error'}`,
-            error: result.description_extended || result.message || 'Validation failed'
-          };
-        } else {
-          // Valid config
-          importResult.value = {
-            success: true,
-            message: 'Valid configuration',
-            data: JSON.parse(result)
-          };
-        }
-      } catch (error) {
-        importResult.value = {
-          success: false,
-          message: `Error validating configuration: ${error.message}`,
-          error: error.message
-        };
-      }
-    };
-    
-    const importConfig = (importData) => {
-      try {
-        // Get the imported config and overwrite mode flag
-        const importedConfig = importData.config;
-        const shouldOverwrite = importData.overwrite;
-        
-        // Create a variable to hold the final config
-        let finalConfig;
-        
-        if (shouldOverwrite) {
-          // Complete overwrite - use the imported config directly
-          finalConfig = { ...importedConfig };
-          
-          // Save to store
-          store.commit('setConfigData', finalConfig);
-        } else {
-          // Merge mode - use the WASM binding to merge configs
-          // Note: The order is reversed from the previous implementation
-          // The imported config is now the base, and the current config is merged into it
-          
-          // Get the current config
-          const currentConfig = { ...configData.value };
-          
-          // Use the WASM binding to merge configs
-          // Note: In the WASM function, the newly imported config should be the base
-          // and the previous config should be the second argument
-          const mergedConfigStr = store.state.wasm.merge_config_data(
-            JSON.stringify(importedConfig),
-            JSON.stringify(currentConfig)
-          );
-          
-          // Check if the result is an error (ErrorInfo)
-          if (mergedConfigStr && typeof mergedConfigStr === 'object' && mergedConfigStr.code !== undefined) {
-            // This is an ErrorInfo object
-            throw new Error(`Failed to merge configs: ${mergedConfigStr.description || mergedConfigStr.message || 'Unknown error'}`);
-          }
-          
-          // Parse the merged config
-          const parsedConfig = JSON.parse(mergedConfigStr);
-          
-          // Check if the parsed config is an error object
-          if (parsedConfig && typeof parsedConfig === 'object' && parsedConfig.message !== undefined) {
-            throw new Error(`Invalid configuration: ${parsedConfig.description || parsedConfig.message || 'Unknown error'}`);
-          }
-          
-          finalConfig = parsedConfig;
-          
-          // Save merged config to store
-          store.commit('setConfigData', finalConfig);
-        }
-        
-        // Save directly to localStorage to ensure it's stored
-        localStorage.setItem('configData', JSON.stringify(finalConfig));
-        
-        // Reinitialize from updated config
+    const handleImportSuccess = () => {
+      console.log('Import successful, waiting for store update');
+      isUpdating.value = true;
+      nextTick(() => {
         initializeFromConfig();
-        
-        // Force refresh of metrics data
-        store.dispatch('refreshMetrics');
-        
-        // Close modal
-        showImportModal.value = false;
-      } catch (error) {
-        alert(`Error importing configuration: ${error.message}`);
-      }
+        isUpdating.value = false;
+      });
     };
-    
+
     const updateExportText = () => {
       try {
         const config = configData.value;
@@ -645,7 +558,7 @@ export default defineComponent({
           return;
         }
         
-        const configToExport = { ...config };
+        const configToExport = JSON.parse(JSON.stringify(config || {}));
         
         // Remove sensitive information if not including secrets
         if (!includeSecrets.value) {
@@ -669,7 +582,7 @@ export default defineComponent({
           }
           
           // Remove mnemonics
-          if (configToExport.local && configToExport.local.mnemonics) {
+          if (configToExport.local?.mnemonics) {
             configToExport.local.mnemonics = configToExport.local.mnemonics.map(m => ({
               ...m,
               mnemonic: '***',
@@ -688,7 +601,6 @@ export default defineComponent({
           
           // Check if the result is an error (ErrorInfo)
           if (tomlResult && typeof tomlResult === 'object' && tomlResult.code !== undefined) {
-            // This is an ErrorInfo object
             throw new Error(`Failed to convert to TOML: ${tomlResult.description || tomlResult.message || 'Unknown error'}`);
           }
           
@@ -698,16 +610,16 @@ export default defineComponent({
         exportConfigText.value = `Error generating export: ${error.message}`;
       }
     };
-    
-    const copyToClipboard = () => {
+
+    const copyToClipboard = async () => {
       try {
-        navigator.clipboard.writeText(exportConfigText.value);
-        alert('Configuration copied to clipboard');
+        await navigator.clipboard.writeText(exportConfigText.value);
+        console.log('Configuration copied to clipboard');
       } catch (error) {
-        alert(`Error copying to clipboard: ${error.message}`);
+        console.error('Error copying to clipboard:', error);
       }
     };
-    
+
     const downloadConfig = () => {
       try {
         const blob = new Blob([exportConfigText.value], { type: 'text/plain' });
@@ -720,25 +632,22 @@ export default defineComponent({
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       } catch (error) {
-        alert(`Error downloading configuration: ${error.message}`);
+        console.error('Error downloading configuration:', error);
       }
     };
-    
+
     const toggleOverwriteMode = () => {
       overwriteMode.value = !overwriteMode.value;
     };
-    
+
     // Initialize on mount
     onMounted(() => {
-      initializeFromConfig();
-      
-      // Set up export text
-      updateExportText();
-    });
-    
-    // Watch for changes to export format or include secrets
-    watch([exportFormat, includeSecrets], () => {
-      updateExportText();
+      isUpdating.value = true;
+      nextTick(() => {
+        initializeFromConfig();
+        isInitialized.value = true;
+        isUpdating.value = false;
+      });
     });
     
     return {
@@ -751,6 +660,7 @@ export default defineComponent({
       mnemonics,
       contacts,
       deploymentServers,
+      configData,
       
       // Modal state
       showAddAddressModal,
@@ -775,6 +685,9 @@ export default defineComponent({
       importResult,
       
       // Methods
+      updateKeys,
+      updateAiKeys,
+      updateEmail,
       addAddress,
       removeAddress,
       addMnemonic,
@@ -783,8 +696,7 @@ export default defineComponent({
       removeContact,
       addServer,
       removeServer,
-      validateImportConfig,
-      importConfig,
+      handleImportSuccess,
       updateExportText,
       copyToClipboard,
       downloadConfig,
@@ -795,6 +707,7 @@ export default defineComponent({
 </script>
 
 <style scoped>
+/* Basic styles */
 .dashboard-header {
   margin-bottom: 1.5rem;
 }
@@ -818,95 +731,11 @@ export default defineComponent({
 }
 
 .nav-tabs .nav-link.active {
-  color: #fff;
   background-color: transparent;
   border-bottom-color: #ffc107;
 }
 
 .tab-pane {
   padding: 1.5rem 0;
-}
-
-.form-control {
-  border: 1px solid #343a40;
-}
-
-.form-control:focus {
-  border-color: #ffc107;
-  box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.25);
-}
-
-.modal {
-  background-color: rgba(0, 0, 0, 0.5);
-}
-
-.modal-content {
-  border: 1px solid #343a40;
-}
-
-.btn-gold {
-  background-color: #ffc107;
-  color: #212529;
-  border: none;
-}
-
-.btn-gold:hover {
-  background-color: #e0a800;
-  color: #212529;
-}
-
-.import-button, .export-button {
-  background-color: #343a40;
-  color: #fff;
-  border: 1px solid #6c757d;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-.import-button:hover, .export-button:hover {
-  background-color: #495057;
-  color: #fff;
-}
-
-.button-icon {
-  margin-left: 0.5rem;
-}
-
-.status-indicator {
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  font-weight: 500;
-}
-
-.status-success {
-  color: #28a745;
-}
-
-.status-error {
-  color: #dc3545;
-}
-
-.status-neutral {
-  color: #6c757d;
-}
-
-.validation-status {
-  padding: 0.5rem;
-  border-radius: 0.25rem;
-}
-
-.address-value {
-  word-break: break-all;
-}
-
-.mnemonic-item, .address-item, .contact-item, .server-item {
-  background-color: #1e1e1e;
-  transition: background-color 0.2s;
-}
-
-.mnemonic-item:hover, .address-item:hover, .contact-item:hover, .server-item:hover {
-  background-color: #2c2c2c;
 }
 </style>

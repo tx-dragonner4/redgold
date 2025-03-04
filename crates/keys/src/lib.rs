@@ -53,6 +53,10 @@ impl TestConstants {
         std::env::var("REDGOLD_TEST_WORDS").ok()
     }
 
+    // pub fn test_xpub() -> Option<Xpub> {
+
+    // }
+
     pub fn test_words_pass() -> Option<WordsPass> {
         Self::test_words().map(|w| WordsPass::new(w, None))
     }
