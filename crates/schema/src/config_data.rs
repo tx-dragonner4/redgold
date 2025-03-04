@@ -112,12 +112,22 @@ pub struct ExternalResources {
 
 #[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
 #[serde(default)] // This allows fields to be omitted in TOML
+pub struct AiKeys {
+    pub anthropic: Option<String>,
+    pub openai: Option<String>,
+    pub gemini: Option<String>,
+    pub elevenlabs: Option<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
+#[serde(default)] // This allows fields to be omitted in TOML
 pub struct Keys {
     pub words: Option<String>,
     pub aws_access: Option<String>,
     pub aws_secret: Option<String>,
     pub etherscan: Option<String>,
     pub recaptcha: Option<String>,
+    pub ai: Option<AiKeys>,
 }
 
 

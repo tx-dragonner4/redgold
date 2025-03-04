@@ -52,10 +52,11 @@ impl AddressTabState {
             Some(self.related_keysource_input.clone())
         };
         SavedAddress {
-            name: self.address_name.clone(),
+            name: Some(self.address_name.clone()),
             address: self.new_address_input.address.render_string().unwrap(),
-            contact: self.contact_name.clone(),
+            contact: Some(self.contact_name.clone()),
             related_keysource: string,
+            source: None,
         }
     }
     pub fn address_tab<G>(&mut self, ui: &mut Ui, _ctx: &Context, g: &G) -> AddressTabDelta
@@ -133,8 +134,8 @@ impl AddressTabState {
             ].iter().map(|x| x.to_string()).collect_vec()];
             for s in saved.clone() {
                 let mut row = vec![];
-                row.push(s.name);
-                row.push(s.contact);
+                row.push(s.name.unwrap_or("".to_string()));
+                row.push(s.contact.unwrap_or("".to_string()));
                 row.push(s.related_keysource.unwrap_or("".to_string()));
                 row.push(s.address);
                 data.push(row);

@@ -8,9 +8,12 @@ use redgold_schema::util::times::ToTimeString;
 use std::collections::HashMap;
 
 
-#[ignore]
+// #[ignore]
 #[tokio::test]
 async fn historical_parity_debug() {
+    if std::env::var("REDGOLD_DEBUG_DEVELOPER").is_err() {
+        return;
+    }
     let r = Relay::dev_default().await;
     let start = util::current_time_millis_i64();
     let mut all_txs = r.ds.transaction_store.query_time_transaction_accepted_ordered(0, start).await.unwrap();
@@ -55,6 +58,11 @@ async fn historical_parity_debug2() {
 #[ignore]
 #[tokio::test]
 async fn historical_parity_debug_cached() {
+
+    if std::env::var("REDGOLD_DEBUG_DEVELOPER").is_err() {
+        return;
+    }
+
     let r = Relay::dev_default().await;
     let bad_txs = tokio::fs::read_to_string("bad_txs.json").await.unwrap().json_from::<Vec<Transaction>>()
         .unwrap();

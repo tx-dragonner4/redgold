@@ -47,10 +47,11 @@ impl AccountKeySource {
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, Eq, PartialEq)]
 pub struct SavedAddress {
-    pub name: String,
+    pub name: Option<String>,
     pub address: String,
-    pub contact: String,
-    pub related_keysource: Option<String>
+    pub contact: Option<String>,
+    pub related_keysource: Option<String>,
+    pub source: Option<String>
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, Eq, PartialEq)]

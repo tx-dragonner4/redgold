@@ -14,6 +14,54 @@ const projectId = process.env.VUE_APP_WALLETCONNECT_PROJECT_ID ||
 // Supported chains
 const chains = [1, 11155111]; // Ethereum Mainnet and Sepolia
 
+// Function to add wallet address to configData
+const addWalletAddressToConfig = (address) => {
+  try {
+    // Get current config data
+    const configData = { ...store.getters.getConfigData };
+    
+    // Initialize local if it doesn't exist
+    if (!configData.local) {
+      configData.local = {};
+    }
+    
+    // Initialize saved_addresses if it doesn't exist
+    if (!configData.local.saved_addresses) {
+      configData.local.saved_addresses = [];
+    }
+    
+    // Check if address already exists in saved_addresses
+    const addressExists = configData.local.saved_addresses.some(
+      savedAddr => savedAddr.address.toLowerCase() === address.toLowerCase()
+    );
+    
+    // If address doesn't exist, add it
+    if (!addressExists) {
+      const newSavedAddress = {
+        name: `Wallet ${configData.local.saved_addresses.length + 1}`,
+        address: address,
+        source: 'wallet_connect'
+      };
+      
+      configData.local.saved_addresses.push(newSavedAddress);
+      console.log('Added wallet address to config:', newSavedAddress);
+    } else {
+      console.log('Wallet address already exists in config');
+    }
+    
+    // Update config in store
+    store.commit('setConfigData', configData);
+    
+    // Disable demo mode when wallet is connected
+    store.commit('setIsDemoDisabled', true);
+    
+    return true;
+  } catch (error) {
+    console.error('Error adding wallet address to config:', error);
+    return false;
+  }
+};
+
 // Function to save wallet connection state to localStorage
 const saveWalletStateToLocalStorage = () => {
   const walletConnected = store.getters.isWalletConnected;
@@ -27,6 +75,9 @@ const saveWalletStateToLocalStorage = () => {
     localStorage.setItem('walletChainId', walletChainId ? walletChainId.toString() : '');
     localStorage.setItem('walletType', walletType);
     console.log('Saved wallet state to localStorage:', { walletConnected, walletAddress, walletChainId, walletType });
+    
+    // Add wallet address to config and disable demo mode
+    addWalletAddressToConfig(walletAddress);
   } else {
     // Clear localStorage if wallet is not connected
     localStorage.removeItem('walletConnected');
@@ -70,6 +121,9 @@ const restoreWalletStateFromLocalStorage = async () => {
     store.commit('setWalletAddress', walletAddress);
     store.commit('setWalletChainId', walletChainId);
     store.commit('setWalletType', walletType);
+    
+    // Add wallet address to config and disable demo mode
+    addWalletAddressToConfig(walletAddress);
     
     // Attempt to reconnect to the wallet provider
     try {

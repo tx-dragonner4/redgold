@@ -4,18 +4,23 @@
     <div class="header-container" v-if="!isAppRoute">
       <HeaderBox />
     </div>
+    <div class="websocket-status-container" v-if="!isAppRoute">
+      <WebSocketStatus />
+    </div>
     <router-view></router-view>
   </div>
 </template>
 
 <script>
 import HeaderBox from './components/Header.vue';
+import WebSocketStatus from './components/WebSocketStatus.vue';
 // import store from './store'; // Import the store
 
 export default {
   name: 'App',
   components: {
     HeaderBox,
+    WebSocketStatus,
   },
   computed: {
     isAppRoute() {
@@ -52,7 +57,7 @@ html {
   background-color: $body-bg;
   height: 100%; /* Set the HTML height to 100% */
   overflow-x: hidden; /* Prevent horizontal scrollbar */
-  overflow-y: hidden; /* Prevent vertical scrollbar */
+  overflow-y: auto; /* Allow vertical scrollbar */
 }
 
 body {
@@ -62,7 +67,7 @@ body {
   display: flex; /* Use flexbox layout */
   flex-direction: column; /* Arrange elements in a column */
   overflow-x: hidden; /* Prevent horizontal scrollbar */
-  overflow-y: hidden; /* Prevent vertical scrollbar */
+  overflow-y: auto; /* Allow vertical scrollbar */
   background-color: $body-bg; /* Ensure body has the same background color */
 }
 
@@ -74,11 +79,20 @@ body {
   background-color: $body-bg;
   color: $body-color;
   height: 100%; /* Ensure app takes full height */
-  overflow: hidden; /* Prevent scrollbars */
+  overflow-y: auto; /* Allow vertical scrollbar */
+  overflow-x: hidden; /* Prevent horizontal scrollbar */
 }
 
 .header-container {
   margin-top: 0; /* Remove top margin to make it start at the top */
+}
+
+.websocket-status-container {
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  z-index: 1000;
+  width: 250px;
 }
 
 a {

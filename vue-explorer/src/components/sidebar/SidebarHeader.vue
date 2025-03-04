@@ -102,8 +102,8 @@ export default defineComponent({
   setup() {
     const store = useStore();
     
-    // Total asset value (demo value)
-    const totalAssetValue = ref(1420000); // $1.42 million
+    // Total asset value from store
+    const totalAssetValue = computed(() => store.state.netAssetValue);
     
     // Currency setting (default to USD)
     const currency = ref('USD');
@@ -132,36 +132,42 @@ export default defineComponent({
       store.commit('setActivePortfolio', null);
     };
     
-    // Performance data for the sidebar indicators with chart data
-    const performanceData = ref({
-      day: { 
-        value: 0.05, 
-        fraction: 0.05,
-        // Extreme intraday volatility with dramatic spikes
-        chartData: [10, 25, 5, 40, 8, 30, 3, 55, 15, 35, 2, 48, 12, 60, 20, 4, 70, 18, 38, 7, 22, 45] 
-      },
-      week: { 
-        value: -0.11, 
-        fraction: -0.11,
-        // Massive market crash followed by recovery
-        chartData: [50, 65, 35, 75, 25, 90, 15, 45, 5, 30, 110, 20, 60, 10, 40, 130, 55, 25, 80, 15, 45, 95, 35] 
-      },
-      year: { 
-        value: 1.02, 
-        fraction: 1.02,
-        // "Mountain" pattern with extreme peak in the middle
-        chartData: [100, 130, 80, 150, 110, 190, 140, 250, 
-        180, 350, 450, 580, 680, 520, 380, 280, 220, 300, 180, 240, 120, 
-        170, 90, 150, 400, 1200] 
-      },
-      all: { 
-        value: 4.51, 
-        fraction: 4.51,
-        // Multiple extreme market cycles with dramatic crashes and recoveries
-        chartData: [50, 180, 30, 250, 80, 400, 20, 150, 350, 100, 500, 50, 
-        300, 120, 650, 200, 100, 1200, 300, 300, 304, 400, 200,
-         1100, 500, 250, 200, 600, 300, 1500] 
+    // Performance data with fixed values but chart data from store
+    const performanceData = computed(() => {
+      // Check if demo is disabled
+      if (store.state.isDemoDisabled) {
+        // Return all zeros when demo is disabled
+        return {
+          day: { value: 0, fraction: 0, chartData: store.state.chartData['1d'] },
+          week: { value: 0, fraction: 0, chartData: store.state.chartData['7d'] },
+          year: { value: 0, fraction: 0, chartData: store.state.chartData['1y'] },
+          all: { value: 0, fraction: 0, chartData: store.state.chartData['5y'] }
+        };
       }
+      
+      // Return original demo values when demo is enabled
+      return {
+        day: {
+          value: 0.05, 
+          fraction: 0.05,
+          chartData: store.state.chartData['1d']
+        },
+        week: {
+          value: -0.11, 
+          fraction: -0.11,
+          chartData: store.state.chartData['7d']
+        },
+        year: {
+          value: 1.02, 
+          fraction: 1.02,
+          chartData: store.state.chartData['1y']
+        },
+        all: {
+          value: 4.51, 
+          fraction: 4.51,
+          chartData: store.state.chartData['5y']
+        }
+      };
     });
     
     // Format percentage for display

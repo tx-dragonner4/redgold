@@ -7,6 +7,15 @@ module.exports = defineConfig({
   parallel: false,
   // Explicitly set the publicPath to ensure favicon works in development
   publicPath: process.env.NODE_ENV === 'production' ? '/' : '/',
+  // Configure dev server to watch the wasm directory
+  devServer: {
+    watchFiles: {
+      paths: ['src/wasm/**/*'],
+      options: {
+        usePolling: true,
+      },
+    },
+  },
   chainWebpack: config => {
     config.plugins.delete('fork-ts-checker');
     

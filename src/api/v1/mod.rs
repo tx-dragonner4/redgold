@@ -33,7 +33,7 @@ use redgold_schema::external::ExternalAddressEvent;
 use redgold_schema::helpers::easy_json::{EasyJson, EasyJsonDeser};
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::message::event_notify::Event;
-use redgold_schema::observability::errors::Loggable;
+use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::transact::{EnrichedTransaction, TransactionStatus};
 use crate::core::transact::tx_writer::TxWriterMessage;
 
@@ -346,7 +346,7 @@ pub async fn handle_connection(
     ws: WebSocket,
     api: ApiData,
 ) {
-    handle_connection_inner(ws, api).await.log_error().ok();
+    handle_connection_inner(ws, api).await.bubble_abort().log_error().ok();
 }
 
 pub async fn send_ws_event(

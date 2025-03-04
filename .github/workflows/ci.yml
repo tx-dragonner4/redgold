@@ -98,11 +98,12 @@ jobs:
 
       - name: Build Explorer
         run: |
-          cd vue-explorer;
+          ./bin/wasm_gui_compile.sh &&
+          cd vue-explorer &&
           # Write the WalletConnect Project ID to .env and .env.production files
-          echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env
-          echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env.production
-          npm install --legacy-peer-deps;
+          echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env &&
+          echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env.production &&
+          npm install --legacy-peer-deps &&
           npm run build;
 
       - name: Build Docs

@@ -43,10 +43,10 @@
               <div><TextCopy :data="'$' + askPriceUsdRdg" /></div>
               <div><strong>Price Bid USD/RDG</strong></div>
               <div><TextCopy :data="'$' + bidPriceUsdRdg" /></div>
-              <template v-for="balancePair in hashData.address_pool_info.overall_staking_balances" :key="balancePair[0]">
+              <div v-for="balancePair in hashData.address_pool_info.overall_staking_balances" :key="balancePair[0]">
                 <div><strong>{{balancePair[0]}} Staked</strong></div>
                 <div>{{balancePair[1]}}</div>
-              </template>
+              </div>
 <!--              these are broken ?? displaying wrong balances. -->
 <!--              <template v-for="balancePair in hashData.address_pool_info.amm_staking_balances" :key="balancePair[0]">-->
 <!--                <div><strong>{{balancePair[0]}} AMM Staked</strong></div>-->

@@ -20,6 +20,7 @@ pub mod data_query;
 pub mod tab;
 pub mod functionality;
 pub mod wasm_app;
+pub mod wasm_bindings;
 
 #[cfg(not(target_os = "linux"))]
 pub use image_capture_stub as image_capture;
@@ -27,15 +28,15 @@ pub use image_capture_stub as image_capture;
 // Add wasm-bindgen imports and configuration
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
+use redgold_schema::message::Request;
+use redgold_schema::proto_serde::ProtoSerde;
+use redgold_schema::util::lang_util::JsonCombineResult;
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wasm_bindings::wasm_type_test::add;
 
     #[test]
     fn it_works() {

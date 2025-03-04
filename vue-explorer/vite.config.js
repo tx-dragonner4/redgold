@@ -10,6 +10,14 @@ export default defineConfig({
     server: {
         proxy: {
             '/api': 'http://localhost:16481'
+        },
+        watch: {
+            // Watch the wasm directory for changes
+            include: ['src/wasm/**/*'],
+            // Use polling for more reliable file watching
+            usePolling: true,
+            // Decrease polling interval for better performance
+            interval: 1000,
         }
     },
     optimizeDeps: {

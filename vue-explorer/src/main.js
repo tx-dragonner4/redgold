@@ -17,9 +17,11 @@ import AppLayout from './layouts/AppLayout.vue';
 import AppScreen from './components/AppScreen.vue';
 import PortfolioDetails from './components/PortfolioDetails.vue';
 import WalletConnectScreen from './components/WalletConnectScreen.vue';
+import WasmTest from './components/WasmTest.vue';
 
-// Import wallet connection utilities
+// Import utilities
 import './utils/wallet-connect';
+import webSocketClient from './utils/websocket-client';
 
 // Define routes
 const routes = [
@@ -27,6 +29,7 @@ const routes = [
     { path: '/', component: Dashboard},
     { path: '/faucet', component: FaucetRequest},
     { path: '/parties', component: PoolParties},
+    { path: '/wasm-test', component: WasmTest },
     { 
         path: '/app', 
         component: AppLayout,
@@ -77,19 +80,35 @@ const app = createApp(App)
 // Initialize WASM and Web3Modal before mounting the app
 const initializeApp = async () => {
     try {
-        // Commented out WASM initialization for now
-        // Will be uncommented when WASM module is ready
-        /*
-        const { initWasm } = await import('./wasm/test');
-        const { testConstant, wasm } = await initWasm();
-        console.log('WASM Test:', testConstant);
-        // Make wasm instance available globally and in store
-        window.redgoldWasm = wasm;
-        store.state.wasm = wasm;
-        */
+    
+        const initWasm = await import('./wasm/redgold_gui.js').then(module => module.default);
+        const wasmModule = await initWasm();
+        console.log('WASM module initialized successfully');
+            // Create a new state object
+        const stateId = wasmModule.create_state();
+        console.log('Created state with ID:', stateId);
+
+        // Use the state
+        console.log('Initial counter:', wasmModule.get_counter(stateId)); // Should be 0
+        console.log('Incremented counter:', wasmModule.increment_counter(stateId)); // Should be 1
+        console.log('Incremented counter again:', wasmModule.increment_counter(stateId)); // Should be 2
+
+        // When done
+        const deleted = wasmModule.delete_state(stateId);
+        console.log('State deleted:', deleted);
+
+        window.redgoldWasm = wasmModule;
+
+        store.state.wasm = wasmModule;
         
-// Initialize wallet connection
-console.log('Wallet connection utilities initialized');
+        // Initialize wallet connection and WebSocket
+        console.log('Wallet connection utilities initialized');
+        webSocketClient.connect();
+        console.log('WebSocket client initialized');
+        
+        // Initialize app configuration
+        store.dispatch('initConfigData');
+        console.log('App configuration initialized');
         
         // Mount app after initialization
         app.use(router)
@@ -105,3 +124,13 @@ console.log('Wallet connection utilities initialized');
 };
 
 initializeApp();
+
+// Import TypeScript module to verify it works
+// This won't affect existing functionality
+import('./ts-entry.ts').then(module => {
+    console.log('TypeScript module imported successfully');
+    // Call the TypeScript initialization function
+    module.initTypeScript();
+}).catch(error => {
+    console.error('Failed to import TypeScript module:', error);
+});

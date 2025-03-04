@@ -60,9 +60,7 @@
         
         <!-- Settings Tab -->
         <div v-if="activeTab === 'settings'">
-          <h1>Settings</h1>
-          <p>Configure your account and application preferences.</p>
-          <!-- Settings content will go here -->
+          <Settings />
         </div>
       </div>
     </div>
@@ -75,12 +73,14 @@ import { defineComponent, ref } from 'vue';
 import { useStore } from 'vuex';
 import SidebarHeader from './sidebar/SidebarHeader.vue';
 import Dashboard from './dashboard/Dashboard.vue';
+import Settings from './settings/SettingsTab.vue';
 
 export default defineComponent({
   name: 'AppScreen',
   components: {
     SidebarHeader,
-    Dashboard
+    Dashboard,
+    Settings
   },
   setup() {
     const store = useStore();
@@ -235,12 +235,7 @@ export default defineComponent({
   min-height: 100%; /* Ensure it takes up full height */
   position: relative;
   z-index: 1; /* Lower z-index than sidebar to ensure sidebar elements appear above */
-  pointer-events: none; /* This prevents the main content from intercepting mouse events */
-}
-
-/* But we need to re-enable pointer events for all children of main-content */
-.main-content * {
-  pointer-events: auto;
+  pointer-events: auto; /* Enable pointer events for scrolling */
 }
 
 .card {
