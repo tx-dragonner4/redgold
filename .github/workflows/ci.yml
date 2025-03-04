@@ -102,6 +102,7 @@ jobs:
 
       - name: Build Explorer
         run: |
+          ./bin/install_build_deps.sh &&
           ./bin/wasm_gui_compile.sh &&
           cd vue-explorer &&
           # Write the WalletConnect Project ID to .env and .env.production files

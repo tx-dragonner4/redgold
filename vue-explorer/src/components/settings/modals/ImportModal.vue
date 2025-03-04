@@ -93,7 +93,7 @@ export default defineComponent({
       required: true
     }
   },
-  emits: ['close'],
+  emits: ['close', 'import-success'],
   setup(props, { emit }) {
     const importConfigText = ref('');
     const overwriteMode = ref(false);
@@ -248,6 +248,14 @@ export default defineComponent({
         // Use setTimeout to break the reactivity chain
         setTimeout(() => {
           store.commit('setConfigData', finalConfig);
+          
+          // After updating the store, dispatch the refreshMetrics action
+          // Use another setTimeout to further break the reactivity chain
+          setTimeout(() => {
+            store.dispatch('refreshMetrics');
+            // Emit an event to notify parent components that import is complete
+            emit('import-success');
+          }, 0);
         }, 0);
       } catch (error) {
         console.error('Error importing configuration:', error);

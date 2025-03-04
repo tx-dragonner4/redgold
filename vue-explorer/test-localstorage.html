@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LocalStorage Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #121212;
+            color: #ffffff;
+        }
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            background-color: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #444;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            margin: 10px 0;
+            background-color: #222;
+            color: #fff;
+            border: 1px solid #444;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            background-color: #333;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>LocalStorage Test</h1>
+    <p>This page tests if localStorage is working correctly between browser sessions.</p>
+    
+    <div class="status" id="status">Status: Checking localStorage...</div>
+    
+    <h2>Current configData in localStorage:</h2>
+    <textarea id="configDisplay" readonly></textarea>
+    
+    <h2>Test Data:</h2>
+    <textarea id="configInput" placeholder="Enter JSON data to save to localStorage"></textarea>
+    
+    <div>
+        <button id="saveBtn">Save to localStorage</button>
+        <button id="clearBtn">Clear localStorage</button>
+        <button id="refreshBtn">Refresh Display</button>
+    </div>
+    
+    <script>
+        // Function to update the display
+        function updateDisplay() {
+            const configData = localStorage.getItem('configData');
+            const statusEl = document.getElementById('status');
+            const displayEl = document.getElementById('configDisplay');
+            
+            if (configData) {
+                try {
+                    const parsedData = JSON.parse(configData);
+                    displayEl.value = JSON.stringify(parsedData, null, 2);
+                    statusEl.textContent = 'Status: configData found in localStorage';
+                    statusEl.style.backgroundColor = '#2e7d32';
+                } catch (error) {
+                    displayEl.value = configData;
+                    statusEl.textContent = 'Status: Error parsing configData: ' + error.message;
+                    statusEl.style.backgroundColor = '#c62828';
+                }
+            } else {
+                displayEl.value = '';
+                statusEl.textContent = 'Status: No configData found in localStorage';
+                statusEl.style.backgroundColor = '#f57c00';
+            }
+        }
+        
+        // Initialize the display
+        updateDisplay();
+        
+        // Set up event listeners
+        document.getElementById('saveBtn').addEventListener('click', function() {
+            try {
+                const inputEl = document.getElementById('configInput');
+                const inputValue = inputEl.value.trim();
+                
+                // If input is empty, save an empty object
+                if (!inputValue) {
+                    localStorage.setItem('configData', '{}');
+                    updateDisplay();
+                    return;
+                }
+                
+                // Try to parse the input as JSON
+                const parsedData = JSON.parse(inputValue);
+                
+                // Save to localStorage
+                localStorage.setItem('configData', JSON.stringify(parsedData));
+                
+                // Update the display
+                updateDisplay();
+                
+                // Show success message
+                alert('Data saved to localStorage successfully!');
+            } catch (error) {
+                alert('Error saving data: ' + error.message);
+            }
+        });
+        
+        document.getElementById('clearBtn').addEventListener('click', function() {
+            localStorage.removeItem('configData');
+            updateDisplay();
+            alert('configData cleared from localStorage');
+        });
+        
+        document.getElementById('refreshBtn').addEventListener('click', function() {
+            updateDisplay();
+        });
+        
+        // Add a sample data button
+        const sampleBtn = document.createElement('button');
+        sampleBtn.textContent = 'Load Sample Data';
+        sampleBtn.addEventListener('click', function() {
+            const sampleData = {
+                local: {
+                    saved_addresses: [
+                        {
+                            name: "Test Wallet",
+                            address: "0x1234567890abcdef1234567890abcdef12345678",
+                            source: "test"
+                        }
+                    ],
+                    settings: {
+                        theme: "dark",
+                        language: "en"
+                    }
+                },
+                metrics: {
+                    dailyChange: "+3.2%",
+                    weeklyHighLow: "$59.5k / $55.2k",
+                    monthlyChange: "+8.8%",
+                    numAssets: "4",
+                    daysSinceMax: "8",
+                    portfolioAge: "120 days"
+                }
+            };
+            
+            document.getElementById('configInput').value = JSON.stringify(sampleData, null, 2);
+        });
+        document.querySelector('div').appendChild(sampleBtn);
+    </script>
+</body>
+</html>

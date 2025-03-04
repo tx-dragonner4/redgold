@@ -17,8 +17,21 @@ const chains = [1, 11155111]; // Ethereum Mainnet and Sepolia
 // Function to add wallet address to configData
 const addWalletAddressToConfig = (address) => {
   try {
-    // Get current config data
-    const configData = { ...store.getters.getConfigData };
+    // Get the existing config data directly from localStorage first
+    let configData;
+    try {
+      const storedConfig = localStorage.getItem('configData');
+      if (storedConfig) {
+        configData = JSON.parse(storedConfig);
+      }
+    } catch (e) {
+      console.error('Error parsing stored config:', e);
+    }
+    
+    // If we couldn't get config from localStorage, fall back to store
+    if (!configData) {
+      configData = { ...store.getters.getConfigData };
+    }
     
     // Initialize local if it doesn't exist
     if (!configData.local) {

@@ -165,9 +165,8 @@
     <ImportModal 
       :show="showImportModal"
       @close="showImportModal = false"
-      
+      @import-success="handleImportSuccess"
     />
-    <!-- @import-success="handleImportSuccess" -->
     <ExportModal 
       :show="showExportModal"
       :config-data="configData"

@@ -117,7 +117,7 @@
 </template>
 
 <script>
-import { defineComponent } from 'vue';
+import { defineComponent, ref, watch } from 'vue';
 
 export default defineComponent({
   name: 'GeneralTab',
@@ -145,40 +145,66 @@ export default defineComponent({
     }
   },
   setup(props) {
-    // Create a non-reactive copy of the config data to break reactivity chains
-    const configDataCopy = JSON.parse(JSON.stringify(props.configData || {}));
+    // Use refs for metrics that can be updated
+    const xpubsCount = ref(null);
+    const keysCount = ref(null);
     
-    // Calculate number of xpubs if they exist in the config
-    let xpubsCount = null;
-    if (configDataCopy && 
-        typeof configDataCopy === 'object' && 
-        configDataCopy.local && 
-        Array.isArray(configDataCopy.local.xpubs)) {
-      xpubsCount = configDataCopy.local.xpubs.length;
-    }
+    // Function to calculate metrics from config data
+    const calculateMetrics = () => {
+      try {
+        // Create a non-reactive copy of the config data to break reactivity chains
+        const configDataCopy = JSON.parse(JSON.stringify(props.configData || {}));
+        
+        // Calculate number of xpubs if they exist in the config
+        if (configDataCopy && 
+            typeof configDataCopy === 'object' && 
+            configDataCopy.local && 
+            Array.isArray(configDataCopy.local.xpubs)) {
+          xpubsCount.value = configDataCopy.local.xpubs.length;
+        } else {
+          xpubsCount.value = null;
+        }
 
-    // Calculate number of API keys
-    let keysCount = 0;
-    if (configDataCopy && 
-        typeof configDataCopy === 'object' && 
-        configDataCopy.keys) {
-      // Count standard API keys
-      if (configDataCopy.keys.etherscan) keysCount++;
-      if (configDataCopy.keys.recaptcha) keysCount++;
-      if (configDataCopy.keys.aws_access) keysCount++;
-      if (configDataCopy.keys.aws_secret) keysCount++;
-      
-      // Count AI API keys
-      if (configDataCopy.keys.ai) {
-        if (configDataCopy.keys.ai.anthropic) keysCount++;
-        if (configDataCopy.keys.ai.openai) keysCount++;
-        if (configDataCopy.keys.ai.gemini) keysCount++;
-        if (configDataCopy.keys.ai.elevenlabs) keysCount++;
+        // Calculate number of API keys
+        let keyCount = 0;
+        if (configDataCopy && 
+            typeof configDataCopy === 'object' && 
+            configDataCopy.keys) {
+          // Count standard API keys
+          if (configDataCopy.keys.etherscan) keyCount++;
+          if (configDataCopy.keys.recaptcha) keyCount++;
+          if (configDataCopy.keys.aws_access) keyCount++;
+          if (configDataCopy.keys.aws_secret) keyCount++;
+          
+          // Count AI API keys
+          if (configDataCopy.keys.ai) {
+            if (configDataCopy.keys.ai.anthropic) keyCount++;
+            if (configDataCopy.keys.ai.openai) keyCount++;
+            if (configDataCopy.keys.ai.gemini) keyCount++;
+            if (configDataCopy.keys.ai.elevenlabs) keyCount++;
+          }
+        }
+        
+        // Only set to a value if we have keys, otherwise null
+        keysCount.value = keyCount > 0 ? keyCount : null;
+        
+        console.log('GeneralTab metrics updated:', { xpubsCount: xpubsCount.value, keysCount: keysCount.value });
+      } catch (error) {
+        console.error('Error calculating metrics:', error);
       }
-    }
+    };
     
-    // Only set to a value if we have keys, otherwise null
-    keysCount = keysCount > 0 ? keysCount : null;
+    // Calculate metrics initially
+    calculateMetrics();
+    
+    // Watch for changes to configData and recalculate metrics
+    // Use deep watch to detect nested changes
+    watch(() => props.configData, () => {
+      // Use setTimeout to break reactivity chain and prevent recursion
+      setTimeout(() => {
+        calculateMetrics();
+      }, 0);
+    }, { deep: true });
 
     return {
       xpubsCount,
