@@ -1,6 +1,6 @@
 use crate::core::relay::Relay;
 use redgold_schema::errors::helpers::WithMetrics;
-use redgold_schema::structs::{Address, ErrorInfo, Hash, Input, ObservationProof, Output, PartitionInfo, PublicKey, ResolveHashRequest, Transaction};
+use redgold_schema::structs::{Address, ErrorInfo, Hash, Input, ObservationProof, Output, PartitionInfo, PublicKey, ResolveHashRequest, Transaction, UtxoId};
 use redgold_schema::message::Response;
 use redgold_schema::message::Request;
 use std::collections::{HashMap, HashSet};
@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use crate::core::resolve::resolve_output::ResolvedOutputChild;
 use async_trait::async_trait;
-use futures::{future, TryFutureExt};
+use futures::{future, SinkExt, TryFutureExt};
 use itertools::Itertools;
 use redgold_common::flume_send_help::SendErrorInfo;
 use redgold_keys::transaction_support::InputSupport;
@@ -79,15 +79,18 @@ impl ResolvedInput {
 }
 
 
-pub struct ResolvedTransactionHash {
+#[derive(Default, Clone, Debug)]
+pub struct ResolveTransactionHashResult {
     pub hash: Hash,
-    pub transaction: Transaction,
+    pub transaction: Option<Transaction>,
     pub observation_proofs: HashSet<ObservationProof>,
     pub peer_valid_index: HashSet<PublicKey>,
     pub peer_invalid_index: HashSet<PublicKey>,
+    pub peer_errors: Vec<(PublicKey, ErrorInfo)>,
+    pub success_peer_queries: Vec<PublicKey>,
 }
 
-impl ResolvedTransactionHash {
+impl ResolveTransactionHashResult {
     // TODO: Move validate function here
     pub fn valid_index(&self, _relay: &Relay) {
         // relay.get_trust_of_node()
@@ -95,61 +98,56 @@ impl ResolvedTransactionHash {
 }
 
 pub async fn resolve_transaction_hash(
-    peers: Option<Vec<PublicKey>>,
     relay: &Relay,
     hash: &Hash,
     output_index: Option<i64>,
-) -> RgResult<Option<ResolvedTransactionHash>> {
-    let all = peers.unwrap_or(relay.ds.peer_store
-        .peers_near(hash, |pi| pi.transaction_hash).await?
-    );
+) -> RgResult<ResolveTransactionHashResult> {
+    // let all = peers.unwrap_or(relay.ds.peer_store
+    //     .peers_near(hash, |pi| pi.transaction_hash).await?
+    // );
     let mut request = Request::default();
     let mut resolve_request = ResolveHashRequest::default();
     resolve_request.hash = Some(hash.clone());
     resolve_request.output_index = output_index;
     request.resolve_hash_request = Some(resolve_request);
     // TODO: on failure, notify peer manager to remove peer / consider inactive
+
     let results = relay.broadcast_async(
-        all,
+        relay.node_config.seeds_now_pk(),
         request,
         Some(Duration::from_secs(10))
     ).await?;
-    let mut observation_proofs = HashSet::new();
-    let mut peer_valid_index = HashSet::default();
-    let mut peer_invalid_index = HashSet::default();
-    let mut res: Option<Transaction> = None;
 
+
+    let mut resolve = ResolveTransactionHashResult::default();
+    resolve.hash = hash.clone();
     for result in results {
         if let Some(pk) = result
             .log_error()
             .with_err_count("redgold_transaction_resolve_hash_errors")
             .as_ref()
             .ok()
-            .and_then(|r| r.proof.as_ref().and_then(|p| p.public_key.clone())) {
+            .and_then(|r| r.public()) {
             match validate_single_result(hash, result) {
                 Ok((tx, proofs, valid_idx)) => {
                     // double check all TX same here.
-                    res = Some(tx);
-                    observation_proofs.extend(proofs);
+                    resolve.transaction = Some(tx);
+                    resolve.observation_proofs.extend(proofs);
                     if valid_idx {
-                        peer_valid_index.insert(pk);
+                        resolve.peer_valid_index.insert(pk.clone());
                     } else {
-                        peer_invalid_index.insert(pk);
+                        resolve.peer_invalid_index.insert(pk.clone());
                     }
+                    resolve.success_peer_queries.push(pk.clone());
                 }
                 Err(e) => {
+                    resolve.peer_errors.push((pk.clone(), e));
                     metrics::counter!("redgold.transaction.resolve.input.errors").increment(1);
                 }
             }
         }
     }
-    Ok(res.map(|r| ResolvedTransactionHash {
-        hash: hash.clone(),
-        transaction: r,
-        observation_proofs,
-        peer_valid_index,
-        peer_invalid_index,
-    }))
+    Ok(resolve)
 }
 
 
@@ -218,50 +216,42 @@ pub async fn resolve_input(
     // then it is by definition excluding all the others.
     // Therefore it generates conflicts
     let mut observation_proofs = HashSet::new();
-    let mut peer_valid_index = HashSet::default();
-    let mut peer_invalid_index = HashSet::default();
-
     let oe = relay.ds.observation.select_observation_edge(hash).await?;
     // info!("Num internal observation proofs {} {}", oe.len(), hash.json_or());
-    for o in oe {
-        observation_proofs.insert(o);
+    for o in oe.iter() {
+        observation_proofs.insert(o.clone());
     }
+
+    let mut peer_valid_index = HashSet::new();
+    let mut peer_invalid_index = HashSet::new();
 
     if !internal_accepted {
 
         let resolved = resolve_transaction_hash(
-            None, &relay, hash, Some(u.output_index)
+            &relay, hash, Some(u.output_index)
         ).await?;
-        if let Some(r) = resolved {
-            observation_proofs = r.observation_proofs.clone();
-            peer_valid_index = r.peer_valid_index.clone();
-            peer_invalid_index = r.peer_invalid_index.clone();
-            res = Some(r.transaction);
-        }
 
-        if observation_proofs.len() == 0 {
-            return Err(ErrorInfo::error_info("Missing observation proofs"))
-                .with_detail("utxo_id", u.json_or());
-        }
-        // TODO: Use trust score here
-        let invalid_majority = peer_invalid_index.len() > peer_valid_index.len();
-        if invalid_majority && check_liveness {
-            // TODO: Include error information about which peers rejected it, i.e. a distribution
-            return Err(ErrorInfo::error_info("UTXO considered invalid by peer selection"));
-        }
+        observation_proofs.extend(resolved.observation_proofs.clone());
 
-        let utxo_invalid = peer_valid_index.is_empty() && !internal_valid_index;
-        if utxo_invalid && check_liveness {
-            return Err(ErrorInfo::error_info("No peers considered UTXO valid and it is not locally valid"))
-                .with_detail("utxo_id", u.json_or())
-                .with_detail("internal_accepted", internal_accepted.to_string())
-                .with_detail("check_liveness", check_liveness.to_string())
-                .with_detail("utxo_id_hash", utxo_hex)
-                .with_detail("internal_valid_index", internal_valid_index.to_string())
-                .with_detail("peer_valid_index", peer_valid_index.len().to_string())
-                .with_detail("peer_invalid_index", peer_invalid_index.len().to_string());
-        }
+        validate_resolve_result(
+            check_liveness,
+            u, utxo_hex.clone(), internal_valid_index, internal_accepted,
+            &mut observation_proofs, resolved.clone()
+        )
+        .with_detail("resolve_success_peers", resolved.success_peer_queries.json_or())
+        .with_detail("resolve_peer_errors", resolved.peer_errors.json_or())
+        .with_detail("resolve_peer_errors_len", resolved.peer_errors.len().to_string())
+        .with_detail("internal_obs_proofs", oe.len().to_string())
+        .with_detail("utxo_id", u.json_or())
+        .with_detail("internal_accepted", internal_accepted.to_string())
+        .with_detail("check_liveness", check_liveness.to_string())
+        .with_detail("utxo_id_hash", utxo_hex)
+        .with_detail("internal_valid_index", internal_valid_index.to_string())
+        .with_detail("peer_valid_index", resolved.peer_valid_index.len().to_string())
+        .with_detail("peer_invalid_index", resolved.peer_invalid_index.len().to_string())?;
 
+        peer_valid_index = resolved.peer_valid_index;
+        peer_invalid_index = resolved.peer_invalid_index;
     }
 
     let parent_tx = res.ok_or(ErrorInfo::error_info("Missing parent transaction"))?;
@@ -285,6 +275,27 @@ pub async fn resolve_input(
     };
     resolved.verify_proof()?;
     Ok(resolved)
+}
+
+pub fn validate_resolve_result(
+    check_liveness: bool, u: &UtxoId, utxo_hex: String, internal_valid_index: bool,
+    internal_accepted: bool, observation_proofs: &mut HashSet<ObservationProof>,
+    resolved: ResolveTransactionHashResult) -> RgResult<()> {
+    if observation_proofs.len() == 0 {
+        return Err(ErrorInfo::error_info("Missing observation proofs"))
+    }
+    // TODO: Use trust score here
+    let invalid_majority = resolved.peer_invalid_index.len() > resolved.peer_valid_index.len();
+    if invalid_majority && check_liveness {
+        // TODO: Include error information about which peers rejected it, i.e. a distribution
+        return Err(ErrorInfo::error_info("UTXO considered invalid by peer selection"));
+    }
+
+    let utxo_invalid = resolved.peer_valid_index.is_empty() && !internal_valid_index;
+    if utxo_invalid && check_liveness {
+        return Err(ErrorInfo::error_info("No peers considered UTXO valid and it is not locally valid"))
+    }
+    Ok(())
 }
 // }
 

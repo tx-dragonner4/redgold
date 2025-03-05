@@ -1,6 +1,6 @@
 use crate::helpers::easy_json::EasyJson;
 use crate::structs::{AboutNodeResponse, ControlResponse, ErrorInfo, NodeMetadata, PublicKey, QueryTransactionResponse, State, SubmitTransactionResponse};
-use crate::{error_info, response_metadata, HashClear, Response, ResponseMetadata, SafeOption};
+use crate::{error_info, response_metadata, HashClear, Response, ResponseMetadata, RgResult, SafeOption};
 use itertools::Itertools;
 use prost::{DecodeError, Message};
 use std::collections::{HashMap, HashSet};
@@ -61,6 +61,10 @@ impl Response {
             return Err(e.clone());
         }
         Ok(self)
+    }
+
+    pub fn public(&self) -> Option<&PublicKey> {
+        self.node_metadata.as_ref().and_then(|p| p.public_key.as_ref())
     }
 
 

@@ -57,35 +57,35 @@ impl Node {
         sjh.add("CoinbaseWsDecoder", ticker.decoder_thread);
         sjh.add("CoinbaseWsTicker", ticker.ws_thread);
         // }
+        //
+        // let agent = PortfolioFullfillmentAgent::new(
+        //     &relay, external_network_resources.clone());
+        //
+        // sjh.add("PortfolioFulfillmentAgent",
+        //         run_interval_fold(agent, node_config.portfolio_fulfillment_agent_duration(),
+        //                           false));
 
-        let agent = PortfolioFullfillmentAgent::new(
-            &relay, external_network_resources.clone());
-
-        sjh.add("PortfolioFulfillmentAgent",
-                run_interval_fold(agent, node_config.portfolio_fulfillment_agent_duration(),
-                                  false));
-
-        let udp = UdpServer::new(
-            relay.peer_message_rx.clone(),
-            relay.udp_outgoing_messages.clone(),
-            Some(node_config.udp_port()));
-        sjh.add("UdpServer", tokio::spawn(udp));
-
-        if node_config.nat_traversal_required() ||
-            relay.node_metadata().await.map(|n| n.nat_traversal_required()).unwrap_or(false) {
-            let alive = UdpKeepAlive::new(&relay.peer_message_tx,
-                                          node_config.udp_keepalive(),
-                                          vec![],
-                                          &relay
-            );
-            sjh.add("UdpKeepAlive", alive);
-        };
+        // let udp = UdpServer::new(
+        //     relay.peer_message_rx.clone(),
+        //     relay.udp_outgoing_messages.clone(),
+        //     Some(node_config.udp_port()));
+        // sjh.add("UdpServer", tokio::spawn(udp));
+        //
+        // if node_config.nat_traversal_required() ||
+        //     relay.node_metadata().await.map(|n| n.nat_traversal_required()).unwrap_or(false) {
+        //     let alive = UdpKeepAlive::new(&relay.peer_message_tx,
+        //                                   node_config.udp_keepalive(),
+        //                                   vec![],
+        //                                   &relay
+        //     );
+        //     sjh.add("UdpKeepAlive", alive);
+        // };
         // Internal RPC control equivalent, used for issuing commands to node
         // Disabled in high security mode
         // Only needs to run on certain environments?
-        sjh.add("ControlServer", control_api::ControlServer {
-            relay: relay.clone(),
-        }.start());
+        // sjh.add("ControlServer", control_api::ControlServer {
+        //     relay: relay.clone(),
+        // }.start());
         // Stream processor for sending external peer messages
         // Negotiates appropriate protocol depending on peer
         sjh.add("PeerOutgoingEventHandler", PeerOutgoingEventHandler::new(relay.clone()));
@@ -143,12 +143,12 @@ impl Node {
         sjh.add("PartyWatcher", run_interval_fold(
             watcher, relay.node_config.party_poll_interval(), false
         ));
-
-        sjh.add("rosetta", tokio::spawn(api::rosetta::server::run_server(relay.clone())));
-
-        sjh.add("Shuffle", run_interval_fold(
-            Shuffle::new(&relay), relay.node_config.shuffle_interval, false
-        ));
+        //
+        // sjh.add("rosetta", tokio::spawn(api::rosetta::server::run_server(relay.clone())));
+        //
+        // sjh.add("Shuffle", run_interval_fold(
+        //     Shuffle::new(&relay), relay.node_config.shuffle_interval, false
+        // ));
 
         sjh.add("Mempool", run_interval_fold(
             crate::core::mempool::Mempool::new(&relay), relay.node_config.mempool.interval.clone(), false
@@ -192,22 +192,22 @@ impl Node {
             RecentParityCheck::new(&relay), Duration::from_secs(3600), false
         ));
 
-        if node_config.network.is_main_stage_network() {
-            sjh.add("EthDaq", relay.eth_daq.start(&relay.node_config).await);
-        }
-
-        if let Some(daemon_addr) = relay.node_config.rpc_url(SupportedCurrency::Monero).iter().next() {
-            sjh.add("MoneroWalletCli", run_recv_single(
-                    MoneroWalletSyncWriter::new_from_config(
-                        relay.clone(),
-                        relay.node_config.env_data_folder().monero_cli_wallet_dir(),
-                        daemon_addr.url.clone(),
-                        relay.node_config.words(),
-                        relay.ds.clone()
-                    ).await.unwrap(),
-                    relay.monero_wallet_messages.receiver.clone()
-            ).await);
-        }
+        // if node_config.network.is_main_stage_network() {
+        //     sjh.add("EthDaq", relay.eth_daq.start(&relay.node_config).await);
+        // }
+        //
+        // if let Some(daemon_addr) = relay.node_config.rpc_url(SupportedCurrency::Monero).iter().next() {
+        //     sjh.add("MoneroWalletCli", run_recv_single(
+        //             MoneroWalletSyncWriter::new_from_config(
+        //                 relay.clone(),
+        //                 relay.node_config.env_data_folder().monero_cli_wallet_dir(),
+        //                 daemon_addr.url.clone(),
+        //                 relay.node_config.words(),
+        //                 relay.ds.clone()
+        //             ).await.unwrap(),
+        //             relay.monero_wallet_messages.receiver.clone()
+        //     ).await);
+        // }
 
         sjh.handles
     }
