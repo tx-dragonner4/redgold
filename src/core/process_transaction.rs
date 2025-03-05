@@ -36,6 +36,7 @@ use crate::util;
 use crate::util::current_time_millis_i64;
 use crate::util::runtimes::build_runtime;
 use futures::{stream::FuturesUnordered, StreamExt};
+use serde::{Deserialize, Serialize};
 use redgold_common::flume_send_help::{new_bounded_channel, Channel, RecvAsyncErrorInfo, SendErrorInfo};
 use redgold_data::data_store::DataStore;
 use redgold_executor::extism_wrapper;
@@ -224,6 +225,8 @@ impl TransactionProcessContext {
         hm.insert("output_address".to_string(), output_address.clone());
         hm.insert("node_id".to_string(), node_id.clone());
 
+        info!("Processing transaction {}", hm.json_or());
+
         let res = task_local_map(hm, async move {
             self.transaction(
                 transaction_message, request_uuid, hex,
@@ -252,8 +255,8 @@ impl TransactionProcessContext {
         output_address: String,
         node_id: String
     ) -> Result<(), ErrorInfo> {
-
-        self.transaction_hash = Some(transaction_message.transaction.hash_or());
+        let hash = transaction_message.transaction.calculate_hash();
+        self.transaction_hash = Some(hash.clone());
 
         if self.check_peer_message(&transaction_message.transaction).await? {
             return self.process_peer_transaction(&transaction_message.transaction).await;
@@ -277,7 +280,7 @@ impl TransactionProcessContext {
                     Err(e)
                 }
             };
-            self.cleanup(None)?;
+            self.cleanup(&hash);
             result
         };
 
@@ -294,7 +297,8 @@ impl TransactionProcessContext {
             Err(ee) => {
                 metadata.success = false;
                 counter!("redgold_process_transaction_failure", &self.relay.node_config.gauge_id()).increment(1);
-                metadata.error_info = Some(ee);
+                metadata.error_info = Some(ee.clone());
+                self.relay.write_transaction(&transaction_message.transaction, transaction_time, Some(ee), false).await?;
             }
         }
         pr.response_metadata = Some(metadata);
@@ -316,14 +320,13 @@ impl TransactionProcessContext {
     // available peers have heard about a double spend etc. and potentially terminate quicker?
     // maybe? or not hell not really necessary.
 
-    fn cleanup(&mut self, ii: Option<usize>) -> Result<(), ErrorInfo> {
-        self.relay.transaction_channels.remove(self.transaction_hash.safe_get()?);
+    fn cleanup(&mut self, hash: &Hash) {
+        self.relay.transaction_channels.remove(hash);
         if let Some(request_processor) = &self.request_processor {
             if let Some(utxo_ids) = &self.utxo_ids {
-                self.clean_utxo(&request_processor, utxo_ids, ii);
+                self.clean_utxo(&request_processor, utxo_ids, None);
             }
         }
-        Ok(())
     }
 
     async fn observe(&self, validation_type: ValidationType, state: State) -> Result<ObservationProof, ErrorInfo> {
@@ -544,12 +547,20 @@ impl TransactionProcessContext {
             let mut all_conflicts = conflicts.clone();
             all_conflicts.push(this_as_conflict.clone());
 
-            let winner = resolve_conflict(self.relay.clone(), all_conflicts)
+            let winner = resolve_conflict(self.relay.clone(), all_conflicts.clone())
                 .await?;
 
             if winner != hash {
-                Err(error_message(ErrorCode::TransactionRejectedDoubleSpend,
-                                  format!("Lost conflict to other transaction winner: {}", winner.hex())))?;
+                Err(
+                    error_message(ErrorCode::TransactionRejectedDoubleSpend,
+                                  format!("Lost conflict to other transaction winner: {}", winner.hex())))
+                    .with_detail("num_conflicts", conflicts.len().to_string())
+                    .with_detail("all_conflicts", all_conflicts
+                        .iter()
+                        .map(|c| c.transaction_hash.hex())
+                        .join(", ")
+                    )
+                    .with_detail("winner_hash", winner.hex())?;
             } else {
                 for c in &conflicts {
                     c.request_processer

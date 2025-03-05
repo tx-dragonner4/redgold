@@ -93,7 +93,7 @@ jobs:
       - run: echo "BRANCH=${GITHUB_REF##*/}" >> $GITHUB_ENV
       - run: echo "Github branch = ${{ env.BRANCH }}"
       - run: npm cache clean --force
-      - run: ./bin/install_build_deps.sh
+#      - run: ./bin/install_build_deps.sh
       - run: ./bin/wasm_gui_compile.sh
       - name: Build Website
         run: |

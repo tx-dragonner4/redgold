@@ -143,6 +143,7 @@ use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::word_pass_support::WordsPassNodeConfig;
 use redgold_schema::conf::node_config::NodeConfig;
 use redgold_schema::keys::words_pass::WordsPass;
+use redgold_schema::proto_serde::ProtoHashable;
 
 impl LiveE2E {
     pub async fn build_tx(&self) -> RgResult<Option<Transaction>> {
@@ -213,7 +214,7 @@ impl LiveE2E {
         }
 
         tx.validate_signatures().add("Immediate validation live E2E")?;
-        Ok(tx)
+        Ok(tx.with_hashes().clone())
     }
 
     pub async fn get_spendable_utxos(ds: &DataStore, map: HashMap<Address, KeyPair>) -> Result<Vec<SpendableUTXO>, ErrorInfo> {
@@ -326,6 +327,9 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
                     counter!("redgold.e2e.failure").increment(1);
                     let failure_msg = serde_json::to_string(&e).unwrap_or("ser failure".to_string());
                     error!("Live E2E failure: {}", failure_msg.clone());
+                    let query_result = c.relay.ds.transaction_store
+                        .query_maybe_transaction(&transaction.calculate_hash()).await.log_error().ok().flatten();
+                    error!("Internal query tx result live e2e {}", query_result.json_or());
                     let recovered = c.num_success > 10 && util::current_time_millis_i64() - c.last_failure > 1000 * 60 * 30;
                     if !c.failed_once || recovered {
                         send_email::email_cfg(
