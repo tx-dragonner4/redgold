@@ -4,23 +4,18 @@
     <div class="header-container" v-if="!isAppRoute">
       <AppHeader />
     </div>
-    <div class="websocket-status-container" v-if="!isAppRoute">
-      <WebSocketStatus />
-    </div>
     <router-view></router-view>
   </div>
 </template>
 
 <script>
 import AppHeader from './components/AppHeader.vue';
-import WebSocketStatus from './components/WebSocketStatus.vue';
 // import store from './store'; // Import the store
 
 export default {
   name: 'App',
   components: {
     AppHeader,
-    WebSocketStatus,
   },
   computed: {
     isAppRoute() {
@@ -87,13 +82,6 @@ body {
   margin-top: 0; /* Remove top margin to make it start at the top */
 }
 
-.websocket-status-container {
-  position: fixed;
-  bottom: 10px;
-  right: 10px;
-  z-index: 1000;
-  width: 250px;
-}
 
 a {
   color: #ADD8E6;

@@ -6,7 +6,7 @@ rustup target add wasm32-unknown-unknown
 
 # Install wasm-bindgen-cli if not already installed
 # cargo install wasm-bindgen-cli
-cargo install -f wasm-bindgen-cli --version 0.2.99
+cargo install -f wasm-bindgen-cli --version 0.2.100
 
 unset RUSTFLAGS
 # Build the wasm package

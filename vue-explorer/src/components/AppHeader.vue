@@ -10,8 +10,8 @@
       <!-- Website Dropdown -->
       <WebsiteDropdown :isExplorerRoute="isExplorerRoute" />
       
-      <!-- Identity and Account Dropdowns -->
-      <div class="identity-account-container">
+      <!-- Identity and Account Dropdowns - Hidden on root route -->
+      <div class="identity-account-container" v-if="!isRootRoute">
         <IdentityAccountDropdowns />
       </div>
     </div>
@@ -65,9 +65,11 @@ export default defineComponent({
   setup() {
     const router = useRouter();
     const isExplorerRoute = computed(() => !router.currentRoute.value.path.startsWith('/app'));
+    const isRootRoute = computed(() => router.currentRoute.value.path === '/');
 
     return {
-      isExplorerRoute
+      isExplorerRoute,
+      isRootRoute
     };
   }
 });
