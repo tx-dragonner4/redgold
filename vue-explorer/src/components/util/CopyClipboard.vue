@@ -31,11 +31,15 @@ export default {
   background: none; /* Remove default background */
   cursor: pointer; /* Optional: change cursor to hand icon on hover */
   margin-left: 10px;  /* Adjust as needed */
+  display: flex; /* Use flexbox for alignment */
+  align-items: center; /* Center vertically */
+  height: 100%; /* Take full height of parent */
 }
-
 
 .copy-icon {
   font-size: 16px;  /* Adjust the size as needed */
+  display: flex; /* Use flexbox for alignment */
+  align-items: center; /* Center vertically */
 }
 
 </style>

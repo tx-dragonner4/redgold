@@ -93,7 +93,8 @@ jobs:
       - run: echo "BRANCH=${GITHUB_REF##*/}" >> $GITHUB_ENV
       - run: echo "Github branch = ${{ env.BRANCH }}"
       - run: npm cache clean --force
-
+      - run: ./bin/install_build_deps.sh
+      - run: ./bin/wasm_gui_compile.sh
       - name: Build Website
         run: |
           cd vue-website;
@@ -102,8 +103,6 @@ jobs:
 
       - name: Build Explorer
         run: |
-          ./bin/install_build_deps.sh &&
-          ./bin/wasm_gui_compile.sh &&
           cd vue-explorer &&
           # Write the WalletConnect Project ID to .env and .env.production files
           echo "VUE_APP_WALLETCONNECT_ID=${{secrets.VUE_APP_WALLETCONNECT_ID}}" >> .env &&

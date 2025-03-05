@@ -60,7 +60,9 @@
 
         <div class="hash-container py-0">
           <div>Top Party: {{ topPartyKey ? '' : 'loading...' }}</div>
-          <HashLink v-if="topPartyKey !== ''" :data="topPartyKey" :shorten=false />
+          <div class="top-party-link">
+            <HashLink v-if="topPartyKey !== ''" :data="topPartyKey" :shorten=false />
+          </div>
 <!--          <div>{{ rgdBtcStr }} RDG/BTC</div>-->
 <!--          <div>${{ usdRdgStr }} USD/RDG</div>-->
           <div>${{ usdBtcStr }} USD/BTC</div>
@@ -215,6 +217,11 @@ export default {
   margin-left: 10px; /* Increased from 7px */
   padding-top: 0.375rem; /* Increased from 0.25rem */
   padding-bottom: 0.375rem; /* Increased from 0.25rem */
+}
+
+.top-party-link {
+  margin-top: 20px;
+  padding-top: 20px;
 }
 
 </style>

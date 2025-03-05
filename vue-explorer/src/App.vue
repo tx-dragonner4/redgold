@@ -2,7 +2,7 @@
   <div id="app">
     <!-- <img alt="Vue logo" src="./assets/logo.png"> -->
     <div class="header-container" v-if="!isAppRoute">
-      <HeaderBox />
+      <AppHeader />
     </div>
     <div class="websocket-status-container" v-if="!isAppRoute">
       <WebSocketStatus />
@@ -12,14 +12,14 @@
 </template>
 
 <script>
-import HeaderBox from './components/Header.vue';
+import AppHeader from './components/AppHeader.vue';
 import WebSocketStatus from './components/WebSocketStatus.vue';
 // import store from './store'; // Import the store
 
 export default {
   name: 'App',
   components: {
-    HeaderBox,
+    AppHeader,
     WebSocketStatus,
   },
   computed: {
