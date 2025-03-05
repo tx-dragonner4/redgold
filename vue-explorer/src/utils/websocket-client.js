@@ -71,6 +71,42 @@ class RedgoldWebSocketClient {
     if (store && store.commit) {
       store.commit('setWebSocketConnected', true);
     }
+    
+    // Send subscribe message if WASM is loaded
+    this.sendSubscribeMessage();
+  }
+  
+  /**
+   * Send a subscribe message to the server
+   */
+  sendSubscribeMessage() {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+      console.warn('Cannot send subscribe message: WebSocket is not open');
+      return;
+    }
+    
+    if (!window.redgoldWasm || !window.redgoldWasm.get_subscribe_message) {
+      console.warn('Cannot send subscribe message: WASM module or get_subscribe_message function not available');
+      return;
+    }
+    
+    try {
+      // Get config data from store
+      const configData = store.getters.getConfigData;
+      const configDataStr = JSON.stringify(configData || {});
+      
+      // Get wallet address from store
+      const walletAddress = store.getters.getWalletAddress;
+      const walletAddresses = walletAddress ? [walletAddress] : [];
+      
+      // Create subscribe message using WASM function
+      const subscribeMessage = window.redgoldWasm.get_subscribe_message(configDataStr, walletAddresses);
+      
+      console.log('Sending subscribe message to WebSocket server');
+      this.socket.send(subscribeMessage);
+    } catch (error) {
+      console.error('Error sending subscribe message:', error);
+    }
   }
 
   /**

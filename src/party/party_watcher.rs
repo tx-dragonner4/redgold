@@ -51,6 +51,16 @@ impl<T> PartyWatcher<T> where T: ExternalNetworkResources + Send {
             .get_json::<PartyMetadata>("party_metadata").await?
             .unwrap_or(Default::default());
 
+        // Add Ethereum addresses to EthDaq tracking
+        for instance in party_metadata.instances.iter() {
+            if instance.currency() == SupportedCurrency::Ethereum {
+                if let Some(addr) = &instance.address {
+                    let eth_addr_str = addr.render_string()?;
+                    self.relay.eth_daq.add_address_and_backfill_historical(eth_addr_str.clone()).await.log_error().bubble_abort()?.ok();
+                }
+            }
+        }
+
         {
             let mut res = self.relay.new_multisig_metadata.lock().await;
             if res.len() > 0 {
