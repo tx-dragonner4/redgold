@@ -73,7 +73,10 @@ impl TxWriter {
             .ds
             .accept_transaction(
                 &transaction, time, message.rejection_reason.clone(), message.update_utxo
-            ).await.log_error().add("Transaction writer internal failure").mark_abort()?;
+            )
+            .await
+            .add("Transaction writer internal failure")
+            .log_error().ok();
 
         // info!("Sanity check on transaction: {}", transaction.hash_or());
         // Additional sanity check here
@@ -86,14 +89,9 @@ impl TxWriter {
                         .mark_abort();
                 }
             }
-
         }
-
-        // info!("Wrote transaction: {}", transaction.hash_or());
-
-
-
-        return Ok(());
+        info!("Wrote transaction: {}", transaction.hash_or());
+        Ok(())
 
     }
     pub async fn process_message(&mut self, message: TxWriterMessage) -> RgResult<()> {

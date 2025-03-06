@@ -43,6 +43,7 @@ use redgold_executor::extism_wrapper;
 use redgold_keys::proof_support::ProofSupport;
 use redgold_keys::transaction_support::TransactionSupport;
 use redgold_keys::tx_proof_validate::TransactionProofValidator;
+use redgold_schema::errors::helpers::WithMetrics;
 use redgold_schema::helpers::easy_json::json_or;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::with_metadata_hashable::{WithMetadataHashable, WithMetadataHashableFields};
@@ -298,7 +299,13 @@ impl TransactionProcessContext {
                 metadata.success = false;
                 counter!("redgold_process_transaction_failure", &self.relay.node_config.gauge_id()).increment(1);
                 metadata.error_info = Some(ee.clone());
-                self.relay.write_transaction(&transaction_message.transaction, transaction_time, Some(ee), false).await?;
+                self.relay
+                    .write_transaction(
+                        &transaction_message.transaction, transaction_time, Some(ee), false
+                    )
+                    .await
+                    .with_err_count("redgold_transaction_failure_write_error")
+                    .log_error().ok();
             }
         }
         pr.response_metadata = Some(metadata);
