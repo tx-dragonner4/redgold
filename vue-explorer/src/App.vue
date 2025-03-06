@@ -10,7 +10,7 @@
 
 <script>
 import AppHeader from './components/AppHeader.vue';
-// import store from './store'; // Import the store
+import rustWebSocketClient from './utils/rust-websocket-client';
 
 export default {
   name: 'App',
@@ -34,10 +34,42 @@ export default {
       } else {
         document.title = 'Redgold Explorer';
       }
+    },
+    initializeWebSockets() {
+      // If WASM is already loaded, initialize the Rust WebSocket client
+      if (window.redgoldWasm) {
+        this.onWasmLoaded();
+      }
+    },
+    onWasmLoaded() {
+      console.log('WASM loaded, initializing Rust WebSocket client');
+      
+      // Initialize the Rust WebSocket client
+      if (rustWebSocketClient.initialize()) {
+        // If initialization was successful, connect
+        rustWebSocketClient.connect();
+      } else {
+        console.warn('Failed to initialize Rust WebSocket client');
+      }
     }
   },
   mounted() {
     this.updateTitle();
+    
+    // Initialize WebSocket connections
+    this.initializeWebSockets();
+    
+    // Add event listener for WASM loaded
+    window.addEventListener('wasmLoaded', this.onWasmLoaded);
+  },
+  beforeUnmount() {
+    // Clean up event listener
+    window.removeEventListener('wasmLoaded', this.onWasmLoaded);
+    
+    // Disconnect WebSockets
+    if (window.redgoldWasm && window.redgoldWasm.ws_disconnect) {
+      rustWebSocketClient.disconnect();
+    }
   }
 }
 </script>

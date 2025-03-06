@@ -18,6 +18,7 @@ pub mod recent_download;
 pub mod balances_all;
 pub mod discover;
 pub mod transport;
+pub mod metrics_update;
 pub mod misc_periodic;
 pub(crate) mod backup;
 pub mod services;

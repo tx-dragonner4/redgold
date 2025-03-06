@@ -336,7 +336,7 @@ async fn get_all_tx_for_pk(&self, pk: &PublicKey, currency: SupportedCurrency, f
                         !all_tx2_comparison.iter().any(|tx2| tx2.tx_id == tx.tx_id)
                     }).map(|tx| tx.tx_id.clone()).collect_vec();
                     let equality = all_tx.iter().zip(all_tx2_comparison.iter()).all(|(tx1, tx2)| tx1 == tx2);
-                    info!("EthDaq all tx comparison: {} vs {} equality: {} missing hashes: {:?}", all_tx.len(), all_tx2_comparison.len(), equality, missing_hashes);
+                    // info!("EthDaq all tx comparison: {} vs {} equality: {} missing hashes: {:?}", all_tx.len(), all_tx2_comparison.len(), equality, missing_hashes);
                 }
 
                 Ok(all_tx)

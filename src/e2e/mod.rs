@@ -142,6 +142,7 @@ use redgold_keys::tx_proof_validate::TransactionProofValidator;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::word_pass_support::WordsPassNodeConfig;
 use redgold_schema::conf::node_config::NodeConfig;
+use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::keys::words_pass::WordsPass;
 use redgold_schema::proto_serde::ProtoHashable;
 
@@ -317,6 +318,8 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
     match result {
         Ok(Some(transaction)) => {
             let transaction = transaction.clone();
+            let hash_hex = transaction.hash_hex();
+            info!("Live E2E tx hash {} {} {}", hash_hex, transaction.calculate_hash().hex(), transaction.json_or());
             let res = c.relay.submit_transaction(SubmitTransactionRequest {
                 transaction: Some(transaction.clone()),
                 sync_query_response: true
@@ -352,7 +355,9 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
                 }
             }
         }
-        _ => {}
+        _ => {
+            info!("LiveE2E tick no result tx");
+        }
     }
     Ok(())
 }

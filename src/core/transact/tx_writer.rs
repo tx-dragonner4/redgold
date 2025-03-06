@@ -44,7 +44,7 @@ impl TxWriter {
 
         let transaction = &message.transaction;
         // info!("Writing transaction: {}", transaction.hash_or());
-        counter!("redgold.transaction.tx_writer.write_transaction").increment(1);
+        counter!("redgold_transaction_tx_writer_write_transaction").increment(1);
         // Validate again immediately
         // for utxo_id in transaction.utxo_inputs() {
         //     let valid = self.relay.ds.utxo.utxo_id_valid(utxo_id).await?;
@@ -101,7 +101,7 @@ impl TxWriter {
                 let result = self.write_transaction(&tws).await
                     .log_error()
                     .bubble_abort()?
-                    .with_err_count("redgold.transaction.tx_writer.write_transaction.error");
+                    .with_err_count("redgold_transaction_tx_writer_write_transaction_error");
                 tws.sender.send_rg_err(result)
             }
         }

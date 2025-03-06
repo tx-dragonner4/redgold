@@ -262,6 +262,9 @@ impl TransactionProcessContext {
         if self.check_peer_message(&transaction_message.transaction).await? {
             return self.process_peer_transaction(&transaction_message.transaction).await;
         }
+        let num_channels = self.relay.transaction_channels.len();
+        let num_utxo_channels = self.relay.utxo_channels.len();
+        info!("Processing channels {} {num_utxo_channels} transaction {} {}", num_channels, hash.hex(), transaction_message.transaction.json_or());
 
         let result_or_error = {
             let result = match self.immediate_validation(&transaction_message.transaction).await {
@@ -334,6 +337,9 @@ impl TransactionProcessContext {
                 self.clean_utxo(&request_processor, utxo_ids, None);
             }
         }
+        let num = self.relay.transaction_channels.len();
+        let num2 = self.relay.utxo_channels.len();
+        info!("After cleanup num channels {num} utxo {num2}");
     }
 
     async fn observe(&self, validation_type: ValidationType, state: State) -> Result<ObservationProof, ErrorInfo> {
@@ -420,11 +426,13 @@ impl TransactionProcessContext {
                     // issue! another pending transaction is using this
                     // this indicates a double spend
                     //receiver.
+                    let active_req_len = entry.get().active_requests.iter().len();
                     for active_request in entry.get().active_requests.iter() {
                         // TODO: Handle unwrap issues
                         conflicts.push(active_request.clone());
                         info!(
-                            "Conflict between current: {} and {} on utxo_id {} output: {}",
+                            "Conflict num:{} between current: {} and {} on utxo_id {} output: {}",
+                            active_req_len,
                             hash.hex(), active_request.transaction_hash.hex(),
                             utxo_id.clone().transaction_hash.expect("h").hex(),
                             utxo_id.output_index.clone()

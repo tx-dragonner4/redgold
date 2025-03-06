@@ -4,6 +4,7 @@ use crate::api::{control_api, explorer, public_api};
 use crate::core::contract::contract_state_manager::ContractStateManager;
 use crate::core::discover::data_discovery::DataDiscovery;
 use crate::core::discover::peer_discovery::Discovery;
+use crate::core::metrics_update::MetricsUpdateService;
 use crate::core::misc_periodic::MiscPeriodic;
 use crate::core::observation::ObservationBuffer;
 use crate::core::process_observation::ObservationHandler;
@@ -208,6 +209,11 @@ impl Node {
         //             relay.monero_wallet_messages.receiver.clone()
         //     ).await);
         // }
+
+        // Add metrics update service with a 2-second interval
+        sjh.add("MetricsUpdateService", run_interval_fold(
+            MetricsUpdateService::new(&relay), Duration::from_secs(2), false
+        ));
 
         sjh.handles
     }
