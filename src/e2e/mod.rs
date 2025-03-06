@@ -233,10 +233,18 @@ impl LiveE2E {
                     if ds.utxo.utxo_id_valid(id).await? {
                         let childs = ds.utxo.utxo_children(id).await?;
                         if childs.len() == 0 {
-                            spendable_utxos.push(SpendableUTXO {
-                                utxo_entry: u.clone(),
-                                key_pair: k.clone(),
-                            });
+                            if let Some(h) = id.transaction_hash.as_ref() {
+                                let edge = ds.observation.select_observation_edge(h).await?;
+                                if edge.len() == 0 {
+                                    error!("UTXO has no edge! {}", err_str);
+                                } else {
+                                    // ds.observation
+                                    spendable_utxos.push(SpendableUTXO {
+                                        utxo_entry: u.clone(),
+                                        key_pair: k.clone(),
+                                    });
+                                }
+                            }
                         } else {
                             error!("UTXO has children not valid! {} children: {}", err_str, childs.json_or());
                         }
