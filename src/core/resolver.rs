@@ -20,7 +20,7 @@ use redgold_schema::fee_validator::ResolvedTransactionFeeValidator;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
-use redgold_schema::proto_serde::ProtoHashable;
+use redgold_schema::proto_serde::{ProtoHashable, ProtoSerde};
 use redgold_schema::{error_info, ErrorInfoContext, RgResult, SafeOption};
 use tokio::runtime::Runtime;
 use tracing::info;
@@ -205,8 +205,19 @@ pub async fn resolve_input(
     let internal_accepted = res.is_some();
     // If we are storing this transaction, then we should also know the UTXOs
     if internal_accepted && !internal_valid_index && check_liveness {
+
+        let child = relay.ds.utxo.utxo_child(utxo_id).await.ok().and_then(
+            |x| x.map(|y| y.0.hex())
+        ).unwrap_or("None".to_string());
+
+        let child_index = relay.ds.utxo.utxo_child(utxo_id).await.ok().and_then(
+            |x| x.map(|y| y.1.to_string())
+        ).unwrap_or("None".to_string());
+
         // We have the transaction stored, but we don't consider it's outputs valid anymore
-        return Err(ErrorInfo::error_info("Missing valid UTXO index on accepted transaction"));
+        return Err(ErrorInfo::error_info("Missing valid UTXO index on accepted transaction"))
+            .with_detail("child_hash", child)
+            .with_detail("child_index", child_index);
     }
 
 
