@@ -10,10 +10,10 @@
       </svg>
       <span class="ms-1">Refresh</span>
     </button>
-    <div class="wallet-balance ms-auto me-3">
-      <div class="wallet-balance-label">Wallet Balance</div>
+    <div class="wallet-balance ms-5 d-flex align-items-center">
+      <div class="wallet-balance-label me-3">Connected Wallet Redgold Balance:</div>
       <div class="wallet-balance-container">
-        <div class="wallet-balance-amount">{{ formatCurrencyAbbreviated(walletBalance, currency) }}</div>
+        <div class="wallet-balance-amount positive">{{ formatCurrencyAbbreviated(walletBalance, currency) }}</div>
         <div class="wallet-balance-currency">{{ currency }}</div>
       </div>
     </div>
@@ -29,7 +29,7 @@ export default defineComponent({
   emits: ['refresh'],
   setup(props, { emit }) {
     // Dummy wallet balance value
-    const walletBalance = ref(69400);
+    const walletBalance = ref(69420);
     const currency = ref('USD');
 
     const refreshDashboard = () => {
@@ -59,21 +59,21 @@ export default defineComponent({
 
 /* Wallet Balance Styles */
 .wallet-balance {
-  text-align: right;
+  text-align: left;
+  margin-bottom: -10px;
 }
 
 .wallet-balance-label {
   font-size: 0.85rem;
   color: #999;
-  margin-bottom: 2px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  font-weight: 600;
 }
 
 .wallet-balance-container {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -81,6 +81,14 @@ export default defineComponent({
   font-size: 1.8rem;
   font-weight: 800;
   color: #fff;
+}
+
+.wallet-balance-amount.positive {
+  color: #00cc00; /* Matching the green color from SidebarHeader.vue */
+}
+
+.wallet-balance-amount.negative {
+  color: #F44336; /* Red color for negative values */
 }
 
 .wallet-balance-currency {

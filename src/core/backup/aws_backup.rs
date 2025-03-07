@@ -200,6 +200,7 @@ impl AwsBackup {
         let client = self.relay.node_config.config_data.s3_client().await;
         let ls_result = client.list_objects().bucket(bucket)
             .prefix(prefix.clone())
+            .delimiter("/")
             .send().await.error_info("List failed").add(prefix.clone())?;
         let keys = ls_result.contents().iter().flat_map(|content| {
             let content_vec = content.to_vec();

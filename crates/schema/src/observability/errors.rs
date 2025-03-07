@@ -84,6 +84,7 @@ impl ErrorInfo {
         let mut ed = ErrorDetails::default();
         ed.detail = v.into();
         ed.detail_name = k.into();
+        self.details.retain(|d| d.detail_name != ed.detail_name);
         self.details.push(ed);
     }
     pub fn with_code(&mut self, v: structs::ErrorCode) {

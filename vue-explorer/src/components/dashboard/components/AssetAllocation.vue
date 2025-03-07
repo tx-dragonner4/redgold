@@ -1,104 +1,186 @@
 <template>
   <div class="asset-allocation">
-    <div class="asset-allocation-label">Asset Allocation</div>
-    <div class="allocation-items">
-      <div v-if="assetAllocation.length === 0" class="text-center py-2">
-        <p class="text-muted">No asset allocation data</p>
+    <h6 class="section-title mb-3">Asset Allocation</h6>
+    
+    <!-- Asset Allocation Chart -->
+    <div class="allocation-chart mb-3" v-if="assetAllocation && assetAllocation.length > 0">
+      <div class="chart-container">
+        <div 
+          v-for="asset in assetAllocation" 
+          :key="asset.symbol"
+          class="chart-segment"
+          :style="{ 
+            width: `${asset.percentage}%`, 
+            backgroundColor: asset.color || getRandomColor(asset.symbol)
+          }"
+          :title="`${asset.name}: ${asset.percentage}%`"
+        ></div>
       </div>
-      <div v-for="asset in assetAllocation" :key="asset.name" class="allocation-item">
-        <div class="allocation-header">
-          <span class="allocation-name">{{ asset.name }}</span>
-          <span class="allocation-value positive">{{ formatCurrencyAbbreviated(asset.value, currency) }}</span>
-          <span class="allocation-percentage">{{ asset.percentage }}%</span>
+      
+      <!-- Legend -->
+      <div class="chart-legend mt-2">
+        <div 
+          v-for="asset in assetAllocation" 
+          :key="asset.symbol"
+          class="legend-item"
+        >
+          <div 
+            class="legend-color" 
+            :style="{ backgroundColor: asset.color || getRandomColor(asset.symbol) }"
+          ></div>
+          <div class="legend-text">
+            {{ asset.symbol }} ({{ asset.percentage }}%)
+          </div>
         </div>
-        <div class="allocation-bar-container">
-          <div class="allocation-bar" :style="{ width: asset.percentage + '%', backgroundColor: asset.color }"></div>
-        </div>
+      </div>
+    </div>
+    
+    <!-- Empty State -->
+    <div v-else class="empty-state text-center p-3">
+      <p class="text-muted">No assets in portfolio</p>
+    </div>
+    
+    <!-- Total Value -->
+    <div class="total-value mt-3">
+      <div class="d-flex justify-content-between">
+        <span>Total Value:</span>
+        <span class="fw-bold">{{ formatCurrency(totalValue) }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script>
-import { defineComponent } from 'vue';
-import { formatCurrencyAbbreviated } from '../../../utils/app-utils.js';
+import { defineComponent, computed } from 'vue';
 
 export default defineComponent({
   name: 'AssetAllocation',
   props: {
     assetAllocation: {
       type: Array,
-      required: true
+      default: () => []
     },
     currency: {
       type: String,
       default: 'USD'
     }
   },
-  setup() {
+  setup(props) {
+    // Calculate total value
+    const totalValue = computed(() => {
+      if (!props.assetAllocation || props.assetAllocation.length === 0) {
+        return 0;
+      }
+      
+      return props.assetAllocation.reduce((total, asset) => {
+        return total + (asset.value || 0);
+      }, 0);
+    });
+    
+    // Format currency
+    const formatCurrency = (value) => {
+      if (props.currency === 'USD') {
+        return new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD'
+        }).format(value);
+      } else {
+        return `${value.toFixed(6)} ${props.currency}`;
+      }
+    };
+    
+    // Generate a random color based on asset symbol
+    const getRandomColor = (symbol) => {
+      // Simple hash function to generate a consistent color for a given symbol
+      let hash = 0;
+      for (let i = 0; i < symbol.length; i++) {
+        hash = symbol.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      
+      // Convert to hex color
+      let color = '#';
+      for (let i = 0; i < 3; i++) {
+        const value = (hash >> (i * 8)) & 0xFF;
+        color += ('00' + value.toString(16)).substr(-2);
+      }
+      
+      return color;
+    };
+    
     return {
-      formatCurrencyAbbreviated
+      totalValue,
+      formatCurrency,
+      getRandomColor
     };
   }
 });
 </script>
 
 <style scoped>
-.asset-allocation-label {
-  font-size: 0.85rem;
-  color: #999;
-  margin-bottom: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  text-align: center;
-  padding-bottom: 10px;
+.asset-allocation {
+  padding: 0.5rem;
 }
 
-.allocation-item {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: -2px;
-}
-
-.allocation-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.9rem;
-}
-
-.allocation-name {
-  font-weight: 500;
-  min-width: 35px;
-  font-size: 0.9rem;
-}
-
-.allocation-value {
+.section-title {
+  font-size: 1rem;
   font-weight: 600;
-  color: #fff;
+  color: #f8f9fa;
 }
 
-.allocation-value.positive {
-  color: #00cc00;
-}
-
-.allocation-percentage {
-  font-weight: 600;
-  color: #fff;
-  min-width: 35px;
-  text-align: right;
-}
-
-.allocation-bar-container {
+.allocation-chart {
   width: 100%;
-  height: 4px;
-  background-color: rgba(255, 255, 255, 0.1);
-  border-radius: 2px;
+}
+
+.chart-container {
+  display: flex;
+  height: 20px;
+  width: 100%;
+  border-radius: 10px;
   overflow: hidden;
 }
 
-.allocation-bar {
+.chart-segment {
   height: 100%;
+  transition: width 0.5s ease;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  margin-right: 0.75rem;
+  font-size: 0.75rem;
+}
+
+.legend-color {
+  width: 10px;
+  height: 10px;
   border-radius: 2px;
+  margin-right: 0.25rem;
+}
+
+.legend-text {
+  color: #adb5bd;
+}
+
+.empty-state {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.total-value {
+  font-size: 0.9rem;
+  padding: 0.5rem;
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
 }
 </style>

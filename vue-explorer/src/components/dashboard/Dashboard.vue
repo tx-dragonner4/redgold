@@ -1,6 +1,11 @@
 <template>
   <div>
     <DashboardHeader @refresh="refreshDashboard" />
+    <SendModal 
+      :show="showSendModal" 
+      @close="showSendModal = false"
+      @transaction-complete="handleTransactionComplete"
+    />
     <!-- Main Dashboard Section -->
     <div class="card text-white mt-3" style="background-color: #121212;">
       <div class="card-body">
@@ -89,6 +94,7 @@ import PortfolioChart from './components/PortfolioChart.vue';
 import KeyMetrics from './components/KeyMetrics.vue';
 import RecentTransactions from './components/RecentTransactions.vue';
 import PortfolioList from './components/PortfolioList.vue';
+import SendModal from './modals/SendModal.vue';
 
 export default defineComponent({
   name: 'DashboardPanel',
@@ -100,10 +106,14 @@ export default defineComponent({
     PortfolioChart,
     KeyMetrics,
     RecentTransactions,
-    PortfolioList
+    PortfolioList,
+    SendModal
   },
   setup() {
     const store = useStore();
+    
+    // Modal states
+    const showSendModal = ref(false);
     
     // Currency setting (default to USD)
     const currency = ref('USD');
@@ -252,7 +262,7 @@ export default defineComponent({
     // Transaction button handlers
     const handleSend = () => {
       console.log('Send button clicked');
-      // In a real app, this would navigate to the send page or open a modal
+      showSendModal.value = true;
     };
     
     const handleReceive = () => {
@@ -265,6 +275,25 @@ export default defineComponent({
       // In a real app, this would navigate to the trade page or open a modal
     };
     
+    // Handle transaction complete event from SendModal
+    const handleTransactionComplete = (transactionData) => {
+      console.log('Transaction completed:', transactionData);
+      
+      // Add the transaction to recent transactions
+      const newTransaction = {
+        date: new Date(transactionData.timestamp),
+        type: 'Send',
+        asset: 'RDG',
+        amount: transactionData.amount,
+        status: 'Pending',
+        hash: transactionData.hash
+      };
+      
+      // In a real app, this would update the store with the new transaction
+      // For now, we'll just log it
+      console.log('New transaction added:', newTransaction);
+    };
+    
     onMounted(() => {
       // Set active portfolio if not already set
       if (!store.getters.getActivePortfolio && portfolios.value.length > 0) {
@@ -274,6 +303,9 @@ export default defineComponent({
 
     return {
       refreshDashboard,
+      
+      // Modal states
+      showSendModal,
       
       // Currency
       currency,
@@ -307,6 +339,7 @@ export default defineComponent({
       handleSend,
       handleReceive,
       handleTrade,
+      handleTransactionComplete,
       
       // Utility functions
       formatCurrency,
