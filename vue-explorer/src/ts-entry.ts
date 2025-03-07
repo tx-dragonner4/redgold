@@ -6,7 +6,7 @@ import demoTypeScript from './utils/typescript-example';
 
 // Export a function that can be called from JavaScript
 export function initTypeScript(): void {
-  console.log('TypeScript entry point initialized');
+  // console.log('TypeScript entry point initialized');
   demoTypeScript();
 }
 
@@ -14,4 +14,4 @@ export function initTypeScript(): void {
 export { demoTypeScript };
 
 // Log a message when this module is imported
-console.log('TypeScript module loaded successfully');
+// console.log('TypeScript module loaded successfully');

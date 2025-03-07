@@ -9,7 +9,7 @@ use log::{info, debug, warn, error};
 pub fn init_logging() {
     // Set up console logging with a maximum log level of Debug
     console_log::init_with_level(log::Level::Debug).expect("Failed to initialize logger");
-    info!("WASM logging initialized");
+    // info!("WASM logging initialized");
 }
 
 

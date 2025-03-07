@@ -118,7 +118,7 @@ class RedgoldWebSocketClient {
       
       if (event.data instanceof Blob) {
         // Log the size of the binary data
-        console.log(`Received binary WebSocket message: ${event.data.size} bytes`);
+        // console.log(`Received binary WebSocket message: ${event.data.size} bytes`);
         
         // Store the message size in Vuex store if needed
         if (store && store.commit) {
@@ -173,7 +173,7 @@ class RedgoldWebSocketClient {
         reader.readAsArrayBuffer(event.data);
       } else {
         // Handle text data
-        console.log(`Received WebSocket message: ${event.data.length} bytes`);
+        // console.log(`Received WebSocket message: ${event.data.length} bytes`);
         console.log('Message content:', event.data);
         
         // Store the message size in Vuex store if needed

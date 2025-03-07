@@ -173,6 +173,8 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
     gauge!("redgold_download_utxo_missing_hashes", &relay.node_config.gauge_id()).set(missing_utxo_tx_hashes.len() as f64);
 
     // Live UTXO transactions merged
+
+    info!("Missing UTXO hashes on download: {}", missing_utxo_tx_hashes.len());
     batch_resolve_txs(&relay, missing_utxo_tx_hashes, &bootstrap_pks, false).await?;
 
 

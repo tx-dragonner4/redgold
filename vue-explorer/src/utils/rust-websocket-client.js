@@ -13,6 +13,7 @@ class RustWebSocketClient {
     this.maxReconnectAttempts = 5;
     this.reconnectDelay = 2000; // 2 seconds
     this.wsState = null;
+    this.pendingSubscribe = false; // Flag to indicate a pending subscribe message
   }
 
   /**
@@ -52,23 +53,43 @@ class RustWebSocketClient {
     }
 
     // Check if already connected
-    if (window.redgoldWasm.ws_is_connected()) {
+    if (window.redgoldWasm.ws_is_connected && window.redgoldWasm.ws_is_connected()) {
       console.log('WebSocket is already connected');
       return;
     }
 
     // Get the WebSocket URL
-    this.url = window.redgoldWasm.ws_get_url ? 
-      window.redgoldWasm.ws_get_url() : 
-      this.getWebSocketUrl();
-    
-    console.log(`Connecting to WebSocket at ${this.url}`);
+    let wsUrl;
+    try {
+      if (window.redgoldWasm.ws_get_url) {
+        wsUrl = window.redgoldWasm.ws_get_url();
+      } else {
+        wsUrl = this.getWebSocketUrl();
+      }
+      
+      // Ensure URL is a string
+      if (typeof wsUrl !== 'string') {
+        console.error('WebSocket URL is not a string:', wsUrl);
+        wsUrl = this.getWebSocketUrl(); // Fallback to our own URL generation
+      }
+      
+      this.url = wsUrl;
+      console.log(`Connecting to WebSocket at ${this.url}`);
+    } catch (error) {
+      console.error('Error getting WebSocket URL:', error);
+      this.url = this.getWebSocketUrl(); // Fallback to our own URL generation
+      console.log(`Falling back to default WebSocket URL: ${this.url}`);
+    }
     
     try {
       // Set up callbacks before connecting
       this.setupCallbacks();
       
-      // Connect to the WebSocket server
+      // Connect to the WebSocket server - ensure URL is a string
+      if (!this.url || typeof this.url !== 'string') {
+        throw new Error('Invalid WebSocket URL: ' + this.url);
+      }
+      
       const result = window.redgoldWasm.ws_connect(this.url);
       if (!result) {
         console.error('Failed to connect to WebSocket server');
@@ -149,8 +170,14 @@ class RustWebSocketClient {
       store.commit('setWebSocketConnected', true);
     }
     
-    // Send subscribe message
-    this.sendSubscribeMessage();
+    // Send subscribe message if there's a pending one or by default
+    if (this.pendingSubscribe) {
+      console.log('Sending pending subscribe message after connection established');
+      this.sendSubscribeMessage();
+      this.pendingSubscribe = false;
+    } else {
+      this.sendSubscribeMessage();
+    }
   }
   
   /**
@@ -164,6 +191,7 @@ class RustWebSocketClient {
     
     if (!window.redgoldWasm.ws_is_connected || !window.redgoldWasm.ws_is_connected()) {
       console.warn('Cannot send subscribe message: WebSocket is not connected');
+      this.pendingSubscribe = true; // Set flag to send message when connected
       return;
     }
     
@@ -178,9 +206,11 @@ class RustWebSocketClient {
       
       // Create subscribe message using WASM function
       if (window.redgoldWasm.get_subscribe_message) {
+        // Pass JsValue parameters
         const subscribeMessage = window.redgoldWasm.get_subscribe_message(configDataStr, walletAddresses);
         
         console.log('Sending subscribe message to WebSocket server');
+        // Pass message as JsValue
         window.redgoldWasm.ws_send(subscribeMessage);
       } else {
         console.warn('get_subscribe_message function not available');
@@ -188,6 +218,34 @@ class RustWebSocketClient {
     } catch (error) {
       console.error('Error sending subscribe message:', error);
     }
+  }
+  
+  /**
+   * Update WebSocket with config data and wallet address
+   * This should be called when the wallet/config is first loaded
+   */
+  updateWithConfigAndWalletAddress() {
+    console.log('Updating WebSocket with config data and wallet address');
+    
+    if (!window.redgoldWasm) {
+      console.error('Cannot update WebSocket: WASM module not loaded');
+      return false;
+    }
+    
+    // Check if the WebSocket is connected
+    const isConnected = this.isWebSocketConnected();
+    
+    if (isConnected) {
+      // If connected, send subscribe message immediately
+      console.log('WebSocket is connected, sending subscribe message immediately');
+      this.sendSubscribeMessage();
+    } else {
+      // If not connected, set flag to send message when connected
+      console.log('WebSocket is not connected, will send subscribe message when connected');
+      this.pendingSubscribe = true;
+    }
+    
+    return true;
   }
 
   /**

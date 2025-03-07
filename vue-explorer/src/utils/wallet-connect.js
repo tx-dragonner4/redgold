@@ -14,6 +14,9 @@ const projectId = process.env.VUE_APP_WALLETCONNECT_PROJECT_ID ||
 // Supported chains
 const chains = [1, 11155111]; // Ethereum Mainnet and Sepolia
 
+// Import the Rust WebSocket client
+import rustWebSocketClient from './rust-websocket-client';
+
 // Function to add wallet address to configData
 const addWalletAddressToConfig = (address) => {
   try {
@@ -59,7 +62,7 @@ const addWalletAddressToConfig = (address) => {
       configData.local.saved_addresses.push(newSavedAddress);
       console.log('Added wallet address to config:', newSavedAddress);
     } else {
-      console.log('Wallet address already exists in config');
+      // console.log('Wallet address already exists in config');
     }
     
     // Update config in store
@@ -67,6 +70,12 @@ const addWalletAddressToConfig = (address) => {
     
     // Disable demo mode when wallet is connected
     store.commit('setIsDemoDisabled', true);
+    
+    // Update WebSocket with config data and wallet address
+    if (window.redgoldWasm && rustWebSocketClient) {
+      console.log('Updating WebSocket with config data and wallet address after wallet connection');
+      rustWebSocketClient.updateWithConfigAndWalletAddress();
+    }
     
     return true;
   } catch (error) {
@@ -116,7 +125,7 @@ const restoreWalletStateFromLocalStorage = async () => {
     store.commit('setWalletInitialized', true);
     return;
   } else {
-    console.log('Wallet skipped state not found in localStorage:', localStorage.getItem('walletSkipped'));
+    // console.log('Wallet skipped state not found in localStorage:', localStorage.getItem('walletSkipped'));
   }
   
   // Check if wallet is connected
@@ -180,6 +189,12 @@ const restoreWalletStateFromLocalStorage = async () => {
   
   // Mark wallet initialization as complete
   store.commit('setWalletInitialized', true);
+  
+  // Update WebSocket with config data and wallet address after initialization
+  if (window.redgoldWasm && rustWebSocketClient && walletConnected && walletAddress) {
+    console.log('Updating WebSocket with config data and wallet address after initialization');
+    rustWebSocketClient.updateWithConfigAndWalletAddress();
+  }
 };
 
 // Function to check if wallet initialization is complete
@@ -254,7 +269,7 @@ const isPhantomAvailable = () => {
 // Function to set up MetaMask event listeners
 const setupMetaMaskListeners = () => {
   if (window.ethereum) {
-    console.log('Setting up MetaMask event listeners...');
+    // console.log('Setting up MetaMask event listeners...');
     
     // Remove any existing listeners first to avoid duplicates
     window.ethereum.removeAllListeners('accountsChanged');
@@ -289,11 +304,11 @@ const setupMetaMaskListeners = () => {
     });
     
     // Test the event listeners by logging a message
-    console.log('MetaMask event listeners set up successfully');
+    // console.log('MetaMask event listeners set up successfully');
     
     // Verify the listeners are attached
     const listeners = window.ethereum.listeners('accountsChanged');
-    console.log('Number of accountsChanged listeners:', listeners.length);
+    // console.log('Number of accountsChanged listeners:', listeners.length);
   } else {
     console.warn('Cannot set up MetaMask listeners: window.ethereum is not available');
   }
@@ -440,7 +455,7 @@ const startMetaMaskPolling = () => {
     await checkCurrentMetaMaskAccount();
   }, 1000); // Check every 1 second (more frequent than before)
   
-  console.log('Started MetaMask account polling');
+  // console.log('Started MetaMask account polling');
 };
 
 // Function to stop polling for MetaMask account changes
@@ -749,7 +764,7 @@ export const isWalletConnected = () => {
 };
 
 // Initialize wallet connection state from localStorage when the file is loaded
-console.log('Initializing wallet connection utilities...');
+// console.log('Initializing wallet connection utilities...');
 // Use setTimeout to ensure the store is fully initialized before restoring state
 setTimeout(() => {
   restoreWalletStateFromLocalStorage();

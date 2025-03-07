@@ -8,7 +8,7 @@ interface Person {
 
 // Function with TypeScript features
 export function demoTypeScript(): void {
-  console.log('TypeScript is working!');
+  // console.log('TypeScript is working!');
   
   // Create a person object that conforms to the Person interface
   const person: Person = {
@@ -19,24 +19,24 @@ export function demoTypeScript(): void {
   
   // Use type annotations
   const greeting: string = `Hello, ${person.name}! You are ${person.age} years old.`;
-  console.log(greeting);
+  // console.log(greeting);
   
   // Log skills with optional chaining (TypeScript feature)
   if (person.skills?.length) {
-    console.log(`${person.name}'s skills: ${person.skills.join(', ')}`);
+    // console.log(`${person.name}'s skills: ${person.skills.join(', ')}`);
   } else {
-    console.log(`${person.name} has no listed skills.`);
+    // console.log(`${person.name} has no listed skills.`);
   }
   
   // Demonstrate type safety with array methods
   const numbers: number[] = [1, 2, 3, 4, 5];
   const sum: number = numbers.reduce((total, num) => total + num, 0);
   
-  console.log(`Sum of numbers: ${sum}`);
+  // console.log(`Sum of numbers: ${sum}`);
   
   // Demonstrate tuple type (TypeScript-specific feature)
   const userInfo: [string, number, boolean] = ['Jane', 28, true];
-  console.log(`User: ${userInfo[0]}, Age: ${userInfo[1]}, Active: ${userInfo[2]}`);
+  // console.log(`User: ${userInfo[0]}, Age: ${userInfo[1]}, Active: ${userInfo[2]}`);
   
   // Demonstrate enum (TypeScript-specific feature)
   enum Direction {
@@ -47,7 +47,7 @@ export function demoTypeScript(): void {
   }
   
   const playerDirection: Direction = Direction.Right;
-  console.log(`Player is moving: ${playerDirection}`);
+  // console.log(`Player is moving: ${playerDirection}`);
 }
 
 // Export a simple function that can be called from JavaScript

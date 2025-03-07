@@ -83,32 +83,32 @@ const initializeApp = async () => {
     
         const initWasm = await import('./wasm/redgold_gui.js').then(module => module.default);
         const wasmModule = await initWasm();
-        console.log('WASM module initialized successfully');
+        // console.log('WASM module initialized successfully');
             // Create a new state object
         const stateId = wasmModule.create_state();
-        console.log('Created state with ID:', stateId);
+        // console.log('Created state with ID:', stateId);
 
         // Use the state
-        console.log('Initial counter:', wasmModule.get_counter(stateId)); // Should be 0
-        console.log('Incremented counter:', wasmModule.increment_counter(stateId)); // Should be 1
-        console.log('Incremented counter again:', wasmModule.increment_counter(stateId)); // Should be 2
+        // console.log('Initial counter:', wasmModule.get_counter(stateId)); // Should be 0
+        // console.log('Incremented counter:', wasmModule.increment_counter(stateId)); // Should be 1
+        // console.log('Incremented counter again:', wasmModule.increment_counter(stateId)); // Should be 2
 
         // When done
-        const deleted = wasmModule.delete_state(stateId);
-        console.log('State deleted:', deleted);
+        // const deleted = wasmModule.delete_state(stateId);
+        // console.log('State deleted:', deleted);
 
         window.redgoldWasm = wasmModule;
 
         store.state.wasm = wasmModule;
         
         // Initialize wallet connection and WebSocket
-        console.log('Wallet connection utilities initialized');
-        webSocketClient.connect();
-        console.log('WebSocket client initialized');
+        // console.log('Wallet connection utilities initialized');
+        // webSocketClient.connect();
+        // console.log('WebSocket client initialized');
         
         // Initialize app configuration
         store.dispatch('initConfigData');
-        console.log('App configuration initialized');
+        // console.log('App configuration initialized');
         
         // Mount app after initialization
         app.use(router)
@@ -128,7 +128,7 @@ initializeApp();
 // Import TypeScript module to verify it works
 // This won't affect existing functionality
 import('./ts-entry.ts').then(module => {
-    console.log('TypeScript module imported successfully');
+    // console.log('TypeScript module imported successfully');
     // Call the TypeScript initialization function
     module.initTypeScript();
 }).catch(error => {

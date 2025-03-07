@@ -120,7 +120,7 @@ impl DataStore {
     ) -> RgResult<()> {
 
         counter!("redgold_transaction_accept_called").increment(1);
-
+        info!("Accepting transaction: {} update_utxo {update_utxo}", tx.hash_or());
         let mut pool = self.ctx.pool().await?;
         let mut sqlite_tx = DataStoreContext::map_err_sqlx(pool.begin().await)?;
         let result = self

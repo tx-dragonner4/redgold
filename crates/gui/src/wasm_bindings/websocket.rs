@@ -4,6 +4,7 @@ use once_cell::sync::Lazy;
 use redgold_schema::{from_hex, message::Request, proto_serde::ProtoSerde, RgResult};
 use redgold_schema::helpers::easy_json::EasyJson;
 
+// Import wasm-bindgen and web-sys without conditional compilation
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
@@ -42,7 +43,16 @@ struct WebSocketClient {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn ws_connect(url: String) -> Result<bool, JsValue> {
+pub fn ws_connect(url_js: JsValue) -> Result<bool, JsValue> {
+    // Convert JsValue to String
+    let url = match url_js.as_string() {
+        Some(s) => s,
+        None => {
+            error!("URL is not a string");
+            return Err(JsValue::from_str("URL is not a string"));
+        }
+    };
+    
     info!("Connecting to WebSocket at {}", url);
     
     // Create WebSocket instance
@@ -208,7 +218,16 @@ pub fn ws_disconnect() -> Result<bool, JsValue> {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn ws_send(message: String) -> Result<bool, JsValue> {
+pub fn ws_send(message_js: JsValue) -> Result<bool, JsValue> {
+    // Convert JsValue to String
+    let message = match message_js.as_string() {
+        Some(s) => s,
+        None => {
+            error!("Message is not a string");
+            return Err(JsValue::from_str("Message is not a string"));
+        }
+    };
+    
     let result = WEBSOCKET.with(|ws| {
         let ws = ws.lock().unwrap();
         if let Some(client) = ws.as_ref() {
@@ -242,12 +261,21 @@ pub fn ws_is_connected() -> bool {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn ws_set_on_open(callback: js_sys::Function) {
+pub fn ws_set_on_open(callback: JsValue) {
+    // Convert JsValue to js_sys::Function
+    let callback_fn = match callback.dyn_into::<js_sys::Function>() {
+        Ok(f) => f,
+        Err(_) => {
+            warn!("Callback is not a function");
+            return;
+        }
+    };
+    
     WEBSOCKET.with(|ws| {
         let ws = ws.lock().unwrap();
         if let Some(client) = ws.as_ref() {
             let mut on_open = client.on_open.lock().unwrap();
-            *on_open = Some(callback);
+            *on_open = Some(callback_fn);
         } else {
             warn!("Cannot set onopen callback: WebSocket is not connected");
         }
@@ -256,12 +284,21 @@ pub fn ws_set_on_open(callback: js_sys::Function) {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn ws_set_on_message(callback: js_sys::Function) {
+pub fn ws_set_on_message(callback: JsValue) {
+    // Convert JsValue to js_sys::Function
+    let callback_fn = match callback.dyn_into::<js_sys::Function>() {
+        Ok(f) => f,
+        Err(_) => {
+            warn!("Callback is not a function");
+            return;
+        }
+    };
+    
     WEBSOCKET.with(|ws| {
         let ws = ws.lock().unwrap();
         if let Some(client) = ws.as_ref() {
             let mut on_message = client.on_message.lock().unwrap();
-            *on_message = Some(callback);
+            *on_message = Some(callback_fn);
         } else {
             warn!("Cannot set onmessage callback: WebSocket is not connected");
         }
@@ -270,12 +307,21 @@ pub fn ws_set_on_message(callback: js_sys::Function) {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn ws_set_on_close(callback: js_sys::Function) {
+pub fn ws_set_on_close(callback: JsValue) {
+    // Convert JsValue to js_sys::Function
+    let callback_fn = match callback.dyn_into::<js_sys::Function>() {
+        Ok(f) => f,
+        Err(_) => {
+            warn!("Callback is not a function");
+            return;
+        }
+    };
+    
     WEBSOCKET.with(|ws| {
         let ws = ws.lock().unwrap();
         if let Some(client) = ws.as_ref() {
             let mut on_close = client.on_close.lock().unwrap();
-            *on_close = Some(callback);
+            *on_close = Some(callback_fn);
         } else {
             warn!("Cannot set onclose callback: WebSocket is not connected");
         }
@@ -284,12 +330,21 @@ pub fn ws_set_on_close(callback: js_sys::Function) {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn ws_set_on_error(callback: js_sys::Function) {
+pub fn ws_set_on_error(callback: JsValue) {
+    // Convert JsValue to js_sys::Function
+    let callback_fn = match callback.dyn_into::<js_sys::Function>() {
+        Ok(f) => f,
+        Err(_) => {
+            warn!("Callback is not a function");
+            return;
+        }
+    };
+    
     WEBSOCKET.with(|ws| {
         let ws = ws.lock().unwrap();
         if let Some(client) = ws.as_ref() {
             let mut on_error = client.on_error.lock().unwrap();
-            *on_error = Some(callback);
+            *on_error = Some(callback_fn);
         } else {
             warn!("Cannot set onerror callback: WebSocket is not connected");
         }

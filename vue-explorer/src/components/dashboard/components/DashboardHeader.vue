@@ -10,22 +10,37 @@
       </svg>
       <span class="ms-1">Refresh</span>
     </button>
+    <div class="wallet-balance ms-auto me-3">
+      <div class="wallet-balance-label">Wallet Balance</div>
+      <div class="wallet-balance-container">
+        <div class="wallet-balance-amount">{{ formatCurrencyAbbreviated(walletBalance, currency) }}</div>
+        <div class="wallet-balance-currency">{{ currency }}</div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script>
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
+import { formatCurrencyAbbreviated } from '../../../utils/app-utils.js';
 
 export default defineComponent({
   name: 'DashboardHeader',
   emits: ['refresh'],
   setup(props, { emit }) {
+    // Dummy wallet balance value
+    const walletBalance = ref(69400);
+    const currency = ref('USD');
+
     const refreshDashboard = () => {
       emit('refresh');
     };
 
     return {
-      refreshDashboard
+      refreshDashboard,
+      walletBalance,
+      currency,
+      formatCurrencyAbbreviated
     };
   }
 });
@@ -40,5 +55,39 @@ export default defineComponent({
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
   line-height: 1;
+}
+
+/* Wallet Balance Styles */
+.wallet-balance {
+  text-align: right;
+}
+
+.wallet-balance-label {
+  font-size: 0.85rem;
+  color: #999;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.wallet-balance-container {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.wallet-balance-amount {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.wallet-balance-currency {
+  font-size: 1.2rem;
+  color: #f5f5f5;
+  font-weight: 600;
+  position: relative;
+  top: 3px;
 }
 </style>

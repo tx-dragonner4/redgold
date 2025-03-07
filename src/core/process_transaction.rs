@@ -228,13 +228,13 @@ impl TransactionProcessContext {
 
         info!("Processing transaction {}", hm.json_or());
 
-        let res = task_local_map(hm, async move {
-            self.transaction(
+        // let res = task_local_map(hm, async move {
+            let res = self.transaction(
                 transaction_message, request_uuid, hex,
                 time, current_time, input_address, output_address,
                 node_id
-            ).await
-        }).await;
+            ).await;
+        // }).await;
         res
     }
 

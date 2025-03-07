@@ -42,11 +42,13 @@ where F : Future{
 }
 
 
+// TODO: Re-enable later, was accumulating across threads
 pub fn task_local_error_details() -> Vec<ErrorDetails> {
-    get_task_local().iter().map(|(k, v)| {
-        ErrorDetails {
-            detail_name: k.clone(),
-            detail: v.clone(),
-        }
-    }).collect_vec()
+    vec![]
+    // get_task_local().iter().map(|(k, v)| {
+    //     ErrorDetails {
+    //         detail_name: k.clone(),
+    //         detail: v.clone(),
+    //     }
+    // }).collect_vec()
 }
