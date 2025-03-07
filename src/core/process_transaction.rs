@@ -56,10 +56,10 @@ use redgold_schema::util::task_local::task_local_impl::task_local_map;
 #[derive(Clone)]
 pub struct Conflict {
     //  Not really necessary but put other info here.
-    transaction_hash: Hash,
-    abort: bool,
-    processing_start_time: i64,
-    request_processer: RequestProcessor,
+    pub transaction_hash: Hash,
+    pub abort: bool,
+    pub processing_start_time: i64,
+    pub request_processer: RequestProcessor,
 }
 
 #[derive(Clone)]
@@ -80,7 +80,7 @@ pub struct RequestProcessor {
 
 #[derive(Clone)]
 pub struct UTXOContentionPool {
-    active_requests: Vec<Conflict>,
+    pub active_requests: Vec<Conflict>,
 }
 
 impl RequestProcessor {
@@ -284,7 +284,7 @@ impl TransactionProcessContext {
                     Err(e)
                 }
             };
-            self.cleanup(&hash);
+            self.cleanup(&transaction_message.transaction);
             result
         };
 
@@ -330,13 +330,15 @@ impl TransactionProcessContext {
     // available peers have heard about a double spend etc. and potentially terminate quicker?
     // maybe? or not hell not really necessary.
 
-    fn cleanup(&mut self, hash: &Hash) {
-        self.relay.transaction_channels.remove(hash);
-        if let Some(request_processor) = &self.request_processor {
-            if let Some(utxo_ids) = &self.utxo_ids {
-                self.clean_utxo(&request_processor, utxo_ids, None);
+    fn cleanup(&mut self, transaction: &Transaction) {
+        let hash = transaction.hash_or();
+        self.relay.transaction_channels.remove(&hash);
+        for u in transaction.utxo_inputs() {
+            if let Some(mut pool) = self.relay.utxo_channels.get_mut(&u) {
+                pool.active_requests.retain(|x| x.transaction_hash != hash);
             }
         }
+        self.relay.utxo_channels.retain(|_, v| !v.active_requests.is_empty());
         let num = self.relay.transaction_channels.len();
         let num2 = self.relay.utxo_channels.len();
         info!("After cleanup num channels {num} utxo {num2}");

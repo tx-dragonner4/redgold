@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use tokio_stream::wrappers::ReadDirStream;
 use tokio_stream::StreamExt;
 use tracing::{error, info};
-
+use redgold_schema::helpers::easy_json::EasyJson;
 
 #[async_trait]
 pub trait S3Constructor {
@@ -121,10 +121,13 @@ impl AwsBackup {
                 if let Some(n) = o.split('/').last() {
                     let n = n.replace("/", "");
                     let ms = n.to_string().to_millis_from_time_string_shorter_underscores();
+                    info!("Last backup: {n} @ {}", ms.json_or());
                     if let Some(p) = ms {
                         if ct - p < (86400 / 2) {
                             info!("Not enough time has passed since last backup");
                             return true;
+                        } else {
+                            info!("Enough time has passed since last backup");
                         }
                     } else {
                         error!("Failed to parse last value of max daily key");

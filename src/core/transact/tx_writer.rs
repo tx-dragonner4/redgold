@@ -99,6 +99,9 @@ impl TxWriter {
         match message {
             TxWriterMessage::WriteTransaction(tws) => {
                 let result = self.write_transaction(&tws).await
+                    .with_detail("tx_hash", tws.transaction.hash_hex())
+                    .with_detail("tx", tws.transaction.json_or())
+                    .with_detail("rejection", tws.rejection_reason.json_or())
                     .log_error()
                     .bubble_abort()?
                     .with_err_count("redgold_transaction_tx_writer_write_transaction_error");
