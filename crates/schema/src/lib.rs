@@ -49,6 +49,10 @@ pub mod transact {
     include!(concat!(env!("OUT_DIR"), "/transact.rs"));
 }
 
+pub mod data_request {
+    include!(concat!(env!("OUT_DIR"), "/data_request.rs"));
+}
+
 
 pub mod address;
 pub mod hash;

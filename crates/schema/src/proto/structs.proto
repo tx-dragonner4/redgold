@@ -1624,3 +1624,12 @@ message PriceTime {
   PriceSource source = 4;
   SupportedCurrency denomination = 5;
 }
+
+
+message Pagination {
+  optional int64 limit = 1;
+  optional int64 offset = 2;
+  optional int64 remaining = 3;
+  optional int64 min_time = 4;
+  optional int64 max_time = 5;
+}

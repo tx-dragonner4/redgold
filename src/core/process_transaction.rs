@@ -102,7 +102,8 @@ pub struct TransactionProcessContext {
     relay: Relay,
     request_processor: Option<RequestProcessor>,
     transaction_hash: Option<Hash>,
-    utxo_ids: Option<Vec<UtxoId>>
+    utxo_ids: Option<Vec<UtxoId>>,
+    did_write: bool
 }
 
 
@@ -173,6 +174,7 @@ impl TransactionProcessContext {
             request_processor: None,
             transaction_hash: None,
             utxo_ids: None,
+            did_write: false,
         };
 
         return tokio::spawn(async move { context.run().await });
@@ -304,13 +306,16 @@ impl TransactionProcessContext {
                 metadata.success = false;
                 counter!("redgold_process_transaction_failure", &self.relay.node_config.gauge_id()).increment(1);
                 metadata.error_info = Some(ee.clone());
-                self.relay
-                    .write_transaction(
-                        &transaction_message.transaction, transaction_time, Some(ee), false
-                    )
-                    .await
-                    .with_err_count("redgold_transaction_failure_write_error")
-                    .log_error().ok();
+                // TODO: consider rollback here otherwise?
+                if !self.did_write {
+                    self.relay
+                        .write_transaction(
+                            &transaction_message.transaction, transaction_time, Some(ee), false
+                        )
+                        .await
+                        .with_err_count("redgold_transaction_failure_write_error")
+                        .log_error().ok();
+                }
             }
         }
         pr.response_metadata = Some(metadata);
@@ -614,6 +619,7 @@ impl TransactionProcessContext {
         // TODO: Use observation times and update later -- also add a txWriter type to update
         // tx time
         self.relay.write_transaction(&transaction, transaction.time()?.clone(), None, true).await?;
+        self.did_write = true;
         counter!("redgold.transaction.accepted").increment(1);
         // tracing::info!("Accepted transaction");
 

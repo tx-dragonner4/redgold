@@ -1,0 +1,22 @@
+syntax = "proto3";
+package data_request;
+
+import "structs.proto";
+import "parties.proto";
+import "transact.proto";
+
+
+message RecentDiscoveryLiveUtxoRequest {
+  structs.Pagination pagination = 1;
+}
+
+message FullUtxoInfo {
+  structs.UtxoEntry utxo = 1;
+  structs.Transaction parent_transaction = 2;
+}
+
+message RecentDiscoveryLiveUtxoResponse {
+  repeated FullUtxoInfo utxos = 1;
+  structs.Pagination pagination = 2;
+}
+

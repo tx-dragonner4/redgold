@@ -6,7 +6,8 @@
     "src/proto/airgap.proto", 
     "src/proto/parties.proto", 
     "src/proto/message.proto",
-    "src/proto/external.proto"
+    "src/proto/external.proto",
+    "src/proto/data_request.proto"
   ],
   "output": "build",
   "opts": [
@@ -15,7 +16,13 @@
       "description": "serde support for message",
       "attr": "#[serde_with::serde_as]\n#[derive(serde::Serialize, serde::Deserialize, Eq, std::hash::Hash)]",
       "paths": [
+        "data_request.RecentDiscoveryLiveUtxoRequest",
+        "data_request.RecentDiscoveryLiveUtxoResponse",
+        "data_request.FullUtxoInfo",
+        "structs.Pagination",
         "transact.EnrichedTransaction",
+        "message.Request.request",
+        "message.Response.response",
         "external.ExternalAddressEvent.event",
         "external.ExternalAddressEvent",
         "external.ExternalTransaction",

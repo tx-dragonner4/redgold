@@ -4,6 +4,7 @@ package message;
 import "structs.proto";
 import "parties.proto";
 import "transact.proto";
+import "data_request.proto";
 
 // New Subscribe message type for subscription requests
 message Subscribe {
@@ -84,6 +85,9 @@ message Request {
   Subscribe subscribe = 50;
   EventNotify event_notify = 51;
   // MoneroMultisigTransferRequest monero_multisig_transfer_request = 50;
+  oneof request {
+    data_request.RecentDiscoveryLiveUtxoRequest recent_discovery_live_utxo_request = 52;
+  }
 }
 
 
@@ -142,6 +146,9 @@ message Response {
   structs.MultisigResponse multisig_response = 34;
   GetPartyMetadataResponse get_party_metadata_response = 35;
   ExtendedNodeMetadataResponse extended_node_metadata_response = 36;
+  oneof response {
+    data_request.RecentDiscoveryLiveUtxoResponse recent_discovery_live_utxo_response = 37;
+  }
 }
 
 

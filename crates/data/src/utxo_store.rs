@@ -6,6 +6,7 @@ use redgold_schema::proto_serde::ProtoSerde;
 use redgold_schema::structs::{Address, CurrencyAmount, ErrorInfo, Hash, PublicKey, SupportedCurrency, UtxoEntry, UtxoId};
 use redgold_schema::{structs, RgResult};
 use sqlx::Sqlite;
+use tracing::info;
 
 #[derive(Clone)]
 pub struct UtxoStore {
@@ -44,6 +45,7 @@ impl UtxoStore {
         &self,
         utxo: &UtxoId
     ) -> Result<bool, ErrorInfo> {
+
         self.utxo_id_valid_opt(utxo, None).await
     }
 
@@ -53,7 +55,8 @@ impl UtxoStore {
         utxo: &UtxoId,
         tx_opt: Option<&mut sqlx::Transaction<'_, Sqlite>>
     ) -> Result<bool, ErrorInfo> {
-        let b = utxo.transaction_hash.safe_get()?.vec();
+        let tx_hash = utxo.transaction_hash.safe_get()?;
+        let b = tx_hash.vec();
         // TODO: Select present
         let rows = sqlx::query!(
             r#"SELECT output_index FROM utxo WHERE transaction_hash = ?1 AND output_index = ?2"#,
@@ -70,7 +73,9 @@ impl UtxoStore {
                 rows.fetch_optional(&mut *pool).await
             }
         })?;
-        Ok(fetched_rows.is_some())
+        let valid = fetched_rows.is_some();
+        info!("UTXO ID {} {} valid: {}", tx_hash.hex(), utxo.output_index, valid);
+        Ok(valid)
     }
 
 
@@ -82,6 +87,7 @@ impl UtxoStore {
     }
 
     pub async fn delete_utxo_child_entry_for_child_transaction_hash(&self, child_hash: &Hash) -> RgResult<()> {
+        info!("Deleting utxo child entry for child transaction hash: {}", child_hash.hex());
         let bytes = child_hash.vec();
         DataStoreContext::map_err_sqlx(sqlx::query!(
             r#"DELETE FROM transaction_edge WHERE child_transaction_hash = ?1"#,
@@ -149,8 +155,10 @@ impl UtxoStore {
         sqlite_tx: Option<&mut sqlx::Transaction<'_, Sqlite>>
     ) -> Result<u64, ErrorInfo> {
 
+
         let transaction_hash = fixed_utxo_id.transaction_hash.safe_get()?;
         let output_index = fixed_utxo_id.output_index.clone();
+        info!("Deleting UTXO with transaction hash: {} and output index: {}", transaction_hash.hex(), output_index);
         let bytes = transaction_hash.vec();
         let rows = sqlx::query!(
             r#"DELETE FROM utxo WHERE transaction_hash = ?1 AND output_index = ?2"#,

@@ -220,25 +220,21 @@ pub async fn resolve_input(
         info.with_detail("child_hash", child);
         info.with_detail("child_index", child_index);
         if let Some(t) = res.as_ref() {
-            let mut req = Request::default();
-            let mut qry = QueryObservationProofRequest::default();
-            qry.hash = Some(t.hash_or());
-            req.query_observation_proof_request = Some(qry);
-            let response = relay.broadcast(&relay.node_config.seeds_now_pk(), req).await?;
-            let proofs = response.iter().flat_map(|r| r.as_ref()
-                .ok()
-                .and_then(|r| r.query_observation_proof_response.as_ref())
-                .into_iter().flat_map(|r| r.observation_proof.clone())
-            ).collect_vec();
-            if proofs.len() > 0 {
-                info!("UTXO not valid {}, checking for attempting rollback", utxo_id.json_or());
-                relay.rollback_transaction(t, info).await?;
-                internal_valid_index = true;
-            } else {
-                return Err(info).add("No peer observation proofs found");
+            let mut attempts = 0;
+            while attempts < 3 {
+                attempts += 1;
+                let proofs = get_obs_proofs(&relay, t).await?;
+                if proofs.len() > 0 {
+                    info!("UTXO not valid {}, checking for attempting rollback after {attempts} attempts", utxo_id.json_or());
+                    relay.rollback_transaction(t, info.clone()).await?;
+                    internal_valid_index = true;
+                    break;
+                }
+                tokio::time::sleep(Duration::from_secs(5)).await;
             }
+            return Err(info).add(format!("No peer observation proofs found after {attempts} attempts"));
         } else {
-            return Err(info);
+            return Err(info).add("wanted to gather observation proofs but no transaction found");
         }
     }
 
@@ -308,6 +304,23 @@ pub async fn resolve_input(
     };
     resolved.verify_proof()?;
     Ok(resolved)
+}
+
+async fn get_obs_proofs(relay: &Relay, t: &Transaction) -> Result<Vec<ObservationProof>, ErrorInfo> {
+    let mut req = Request::default();
+    let mut qry = QueryObservationProofRequest::default();
+    qry.hash = Some(t.hash_or());
+    req.query_observation_proof_request = Some(qry);
+    let response = relay.broadcast(&relay.node_config.seeds_now_pk(), req).await?;
+    let proofs = response.iter().flat_map(|r| r.clone()
+        .and_then(|r|
+            {
+                let inner = r.query_observation_proof_response.as_ref().ok_msg("Missing query observation proof response");
+                inner.cloned()
+            }
+        ).log_error().into_iter().flat_map(|r| r.observation_proof.clone())
+    ).collect_vec();
+    Ok(proofs)
 }
 
 pub fn validate_resolve_result(
