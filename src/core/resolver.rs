@@ -215,9 +215,11 @@ pub async fn resolve_input(
         ).unwrap_or("None".to_string());
 
         // We have the transaction stored, but we don't consider it's outputs valid anymore
-        return Err(ErrorInfo::error_info("Missing valid UTXO index on accepted transaction"))
-            .with_detail("child_hash", child)
-            .with_detail("child_index", child_index);
+        let mut info = ErrorInfo::error_info("Missing valid UTXO index on accepted transaction");
+        info.with_detail("child_hash", child);
+        info.with_detail("child_index", child_index);
+        let err = Err(info);
+        return err;
     }
 
 
