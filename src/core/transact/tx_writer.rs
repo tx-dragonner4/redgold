@@ -24,8 +24,16 @@ pub struct TransactionWithSender {
 }
 
 #[derive(Clone)]
+pub struct Rollback {
+    pub transaction: Transaction,
+    pub sender: flume::Sender<RgResult<()>>,
+    pub reason: ErrorInfo
+}
+
+#[derive(Clone)]
 pub enum TxWriterMessage {
     WriteTransaction(TransactionWithSender),
+    Rollback(Rollback),
 }
 
 #[derive(Clone)]
@@ -65,6 +73,20 @@ impl TxWriter {
 
         // info!("Accepting transaction: {}", transaction.hash_or());
         let time = if message.rejection_reason.is_none() {
+            // Attempt to revalidate the utxos here.
+            for utxo_id in message.transaction.utxo_inputs() {
+                let valid = self.relay.ds.utxo.utxo_id_valid(utxo_id).await.mark_abort()?;
+                if !valid {
+                    return Err(ErrorInfo::new("Invalid UTXO found on tx writer")).add(utxo_id.json_or())
+                }
+                let child = self.relay.ds.utxo.utxo_children(utxo_id).await.mark_abort()?;
+                if child.len() > 0 {
+                    return Err(ErrorInfo::new("UTXO has children"))
+                        .add(utxo_id.json_or())
+                        .add(child.json_or())
+                        .mark_abort();
+                }
+            }
             transaction.time()?.clone()
         } else {
             message.time
@@ -94,6 +116,52 @@ impl TxWriter {
         Ok(())
 
     }
+
+    async fn rollback_transaction(&self, tws: &Rollback) -> RgResult<()> {
+        let mut tx_to_remove = vec![tws.transaction.clone()];
+        let mut first_check = true;
+        while tx_to_remove.len() > 0 {
+            let next = tx_to_remove.pop().unwrap();
+            for utxo in next.output_utxo_ids() {
+                if let Ok(children) = self.relay.ds.utxo.utxo_children(utxo).await.log_error() {
+                    for (child_hash, _child_input_idx) in children {
+                        if let Some((resolved_tx, _err)) = self.relay.ds.transaction_store
+                            .query_maybe_transaction(&child_hash).await.log_error().ok().flatten() {
+                            tx_to_remove.push(resolved_tx.clone());
+                        }
+                    }
+                }
+            }
+            self.relay.ds.utxo.delete_utxo_child_entry_for_child_transaction_hash(&next.hash_or()).await.log_error().ok();
+
+            // First find all parent inputs and re-add their UTXOs to mark them as valid again.
+            for utxo in next.utxo_inputs() {
+                if let Some(h) = utxo.transaction_hash.as_ref() {
+                    if let Some((parent_tx, _err)) = self.relay.ds.transaction_store
+                        .query_maybe_transaction(&h).await.log_error().ok().flatten() {
+                        let entries = parent_tx.to_utxo_entries(parent_tx.time()?.clone() as u64);
+                        let entry = entries.get(utxo.output_index as usize);
+                        if let Some(e) = entry {
+                            if let Some(b) = self.relay.ds.utxo.utxo_id_valid(utxo).await.log_error().ok() {
+                                if !b {
+                                    self.relay.ds.insert_utxo_single_rollback_mode(e).await.log_error().ok();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if first_check {
+                self.relay.ds.accept_transaction(
+                    &next, next.time()?.clone(), Some(tws.reason.clone()), false).await.log_error().ok();
+                first_check = false;
+            } else {
+                self.relay.ds.delete_transaction(&next.hash_or()).await?;
+            }
+        }
+        Ok(())
+    }
     pub async fn process_message(&mut self, message: TxWriterMessage) -> RgResult<()> {
         counter!("redgold.transaction.tx_writer.process_message").increment(1);
         match message {
@@ -107,8 +175,19 @@ impl TxWriter {
                 tws.sender.send_rg_err(result.clone())?;
                 result.bubble_abort()?
             }
+            TxWriterMessage::Rollback(tws) => {
+                let result = self.rollback_transaction(&tws).await
+                    .with_detail("tx_hash", tws.transaction.hash_hex())
+                    .with_detail("tx", tws.transaction.json_or())
+                    .with_detail("rejection", tws.reason.json_or())
+                    .log_error()
+                    .with_err_count("redgold_transaction_tx_writer_rollback_transaction_error");
+                tws.sender.send_rg_err(result.clone())?;
+                result.bubble_abort()?
+            }
         }
     }
+
 }
 
 #[async_trait]

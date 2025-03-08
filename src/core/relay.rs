@@ -372,6 +372,23 @@ impl Relay {
         r.recv_async_err_timeout(self.node_config.default_timeout).await??;
         Ok(())
     }
+    pub async fn rollback_transaction(
+        &self,
+        transaction: &Transaction,
+        rejection_reason: ErrorInfo,
+    ) -> Result<(), ErrorInfo> {
+        let (s,r) = flume::bounded(1);
+        self.tx_writer.sender.send_rg_err(
+            TxWriterMessage::Rollback(Rollback {
+                transaction: transaction.clone(),
+                sender: s.clone(),
+                reason: rejection_reason,
+            })
+        )?;
+        // TODO: NodeConfig specific timeout
+        r.recv_async_err_timeout(self.node_config.default_timeout).await??;
+        Ok(())
+    }
 
 
     pub async fn mark_peer_send_failure(&self, pk: &PublicKey, error: &ErrorInfo) -> RgResult<()> {
@@ -479,7 +496,7 @@ impl Relay {
 
 use crate::core::resolver::{resolve_input, validate_single_result, ResolvedInput};
 use crate::core::transact::contention_conflicts::{ContentionMessage, ContentionMessageInner, ContentionResult};
-use crate::core::transact::tx_writer::{TransactionWithSender, TxWriterMessage};
+use crate::core::transact::tx_writer::{Rollback, TransactionWithSender, TxWriterMessage};
 use crate::core::transport::peer_rx_event_handler::PeerRxEventHandler;
 use crate::e2e::tx_gen::SpendableUTXO;
 /**

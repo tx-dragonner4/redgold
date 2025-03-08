@@ -432,7 +432,9 @@ pub async fn handle_connection_inner(
                             send_ws_event_notify(&mut ws_tx, Event::Transaction(et), true).await?;
                         }
                     }
-                }
+                TxWriterMessage::Rollback(r) => {
+
+                }}
             }
         }
     }

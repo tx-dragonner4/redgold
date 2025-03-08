@@ -1,6 +1,6 @@
 use crate::core::relay::Relay;
 use redgold_schema::errors::helpers::WithMetrics;
-use redgold_schema::structs::{Address, ErrorInfo, Hash, Input, ObservationProof, Output, PartitionInfo, PublicKey, ResolveHashRequest, Transaction, UtxoId};
+use redgold_schema::structs::{Address, ErrorInfo, Hash, Input, ObservationProof, Output, PartitionInfo, PublicKey, QueryObservationProofRequest, ResolveHashRequest, Transaction, UtxoId};
 use redgold_schema::message::Response;
 use redgold_schema::message::Request;
 use std::collections::{HashMap, HashSet};
@@ -23,7 +23,9 @@ use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::proto_serde::{ProtoHashable, ProtoSerde};
 use redgold_schema::{error_info, ErrorInfoContext, RgResult, SafeOption};
 use tokio::runtime::Runtime;
+use tokio_stream::StreamExt;
 use tracing::info;
+use redgold_common::external_resources::PeerBroadcast;
 
 #[async_trait]
 trait SingleResolver {
@@ -197,7 +199,7 @@ pub async fn resolve_input(
     }
 
     // Check if the UTXO is still valid (even if the transaction is known, it's output may have been used already)
-    let internal_valid_index = relay.ds.utxo.utxo_id_valid(
+    let mut internal_valid_index = relay.ds.utxo.utxo_id_valid(
         utxo_id
     ).await?;
 
@@ -205,7 +207,6 @@ pub async fn resolve_input(
     let internal_accepted = res.is_some();
     // If we are storing this transaction, then we should also know the UTXOs
     if internal_accepted && !internal_valid_index && check_liveness {
-
         let child = relay.ds.utxo.utxo_child(utxo_id).await.ok().and_then(
             |x| x.map(|y| y.0.hex())
         ).unwrap_or("None".to_string());
@@ -218,8 +219,27 @@ pub async fn resolve_input(
         let mut info = ErrorInfo::error_info("Missing valid UTXO index on accepted transaction");
         info.with_detail("child_hash", child);
         info.with_detail("child_index", child_index);
-        let err = Err(info);
-        return err;
+        if let Some(t) = res.as_ref() {
+            let mut req = Request::default();
+            let mut qry = QueryObservationProofRequest::default();
+            qry.hash = Some(t.hash_or());
+            req.query_observation_proof_request = Some(qry);
+            let response = relay.broadcast(&relay.node_config.seeds_now_pk(), req).await?;
+            let proofs = response.iter().flat_map(|r| r.as_ref()
+                .ok()
+                .and_then(|r| r.query_observation_proof_response.as_ref())
+                .into_iter().flat_map(|r| r.observation_proof.clone())
+            ).collect_vec();
+            if proofs.len() > 0 {
+                info!("UTXO not valid {}, checking for attempting rollback", utxo_id.json_or());
+                relay.rollback_transaction(t, info).await?;
+                internal_valid_index = true;
+            } else {
+                return Err(info).add("No peer observation proofs found");
+            }
+        } else {
+            return Err(info);
+        }
     }
 
 

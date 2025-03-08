@@ -112,11 +112,11 @@ impl DataStore {
     // }
 
     // TODO: Do this as a single sqlite transaction.
-                                pub async fn accept_transaction(&self,
-                                    tx: &Transaction,
-                                    time: i64,
-                                    rejection_reason: Option<ErrorInfo>,
-                                    update_utxo: bool
+    pub async fn accept_transaction(&self,
+        tx: &Transaction,
+        time: i64,
+        rejection_reason: Option<ErrorInfo>,
+        update_utxo: bool
     ) -> RgResult<()> {
 
         counter!("redgold_transaction_accept_called").increment(1);
@@ -143,6 +143,66 @@ impl DataStore {
             }
         };
         final_result
+    }
+
+    pub async fn insert_utxo_single_rollback_mode(&self, utxo: &UtxoEntry) -> RgResult<()> {
+        let mut pool = self.ctx.pool().await?;
+        let mut sqlite_tx = DataStoreContext::map_err_sqlx(pool.begin().await)?;
+        let result = self.utxo.insert_utxo(utxo, &mut sqlite_tx).await;
+        let final_result = match result {
+            Ok(_) => {
+                sqlite_tx.commit().await.error_info("Sqlite commit failure")?;
+                Ok(())
+            }
+            Err(e) => {
+                match sqlite_tx.rollback().await.error_info("Rollback failure").with_detail("original_error", e.json_or()) {
+                    Ok(_) => { Err(e)}
+                    Err(e) => {Err(e)}
+                }
+            }
+        };
+        final_result
+    }
+
+    pub async fn delete_transaction(
+        &self,
+        hash: &Hash,
+    ) -> RgResult<()> {
+
+        counter!("redgold_transaction_delete_called").increment(1);
+        info!("Deleting transaction: {}", hash.hex());
+        self.delete_transaction_inner(hash, None).await?;
+        Ok(())
+    }
+
+
+    pub async fn delete_transaction_inner(
+        &self,
+        hash: &Hash,
+        sqlite_tx: Option<&mut sqlx::Transaction<'_, Sqlite>>
+    ) -> Result<u64, ErrorInfo> {
+
+        let bytes = hash.vec();
+        let rows = sqlx::query!(
+            r#"DELETE FROM transactions WHERE hash = ?1"#,
+            bytes
+        );
+
+        // Decide whether to use the provided transaction or create a new pool.
+        let fetched_rows = DataStoreContext::map_err_sqlx(match sqlite_tx {
+            Some(tx) => {
+                // If a transaction is provided, use it directly.
+                rows.execute(&mut **tx).await
+            }
+            None => {
+                let mut pool = self.ctx.pool().await?; // Assuming pool() returns a Result<Pool, Error>
+                rows.execute(&mut *pool).await
+            }
+        })?;
+        let rows = fetched_rows.rows_affected();
+
+        // gauge!("redgold.utxo.total").decrement(rows as f64);
+        Ok(rows)
     }
 
     async fn accept_transaction_inner(
