@@ -103,9 +103,9 @@ impl TxWriter {
                     .with_detail("tx", tws.transaction.json_or())
                     .with_detail("rejection", tws.rejection_reason.json_or())
                     .log_error()
-                    .bubble_abort()?
                     .with_err_count("redgold_transaction_tx_writer_write_transaction_error");
-                tws.sender.send_rg_err(result)
+                tws.sender.send_rg_err(result.clone())?;
+                result.bubble_abort()?
             }
         }
     }
