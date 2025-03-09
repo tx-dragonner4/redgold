@@ -36,7 +36,7 @@ use redgold_schema::observability::errors::EnhanceErrorInfo;
 // use crate::multiparty_gg20::watcher::DepositWatcher;
 use redgold_schema::observability::errors::Loggable;
 use redgold_schema::proto_serde::ProtoSerde;
-use redgold_schema::structs::BatchTransactionResolveResponse;
+use redgold_schema::structs::{BatchTransactionResolveResponse, ResolveHashResponse};
 use redgold_schema::structs::{AboutNodeRequest, AboutNodeResponse, ErrorInfo, GetPartiesInfoResponse, GetPeersInfoRequest, GetPeersInfoResponse, Hash, PublicKey, QueryObservationProofResponse, RecentDiscoveryTransactionsResponse, ResolveCodeResponse, SubmitTransactionRequest, TransactionEntry, UtxoId, UtxoValidResponse};
 use redgold_schema::util::lang_util::{SameResult, WithMaxLengthString};
 use redgold_schema::util::timers::PerfTimer;
@@ -50,6 +50,7 @@ use tracing::{debug, error, info, trace};
 use redgold_node_core::services::monero::{MoneroSyncInteraction, MoneroWalletMessage, MoneroWalletMessageType, MoneroWalletResponse};
 use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::util::times::current_time_millis;
+use crate::core::resolver::resolve_transaction_hash;
 use crate::util;
 
 #[derive(Clone)]
@@ -292,6 +293,14 @@ impl<E> PeerRxEventHandler<E> where E: ExternalNetworkResources + Send + 'static
 
         if let Some(addr) = &request.resolve_code_request {
             response.resolve_code_response = Some(relay.ds.resolve_code(addr).await?);
+        }
+
+        if let Some(req) = &request.resolve_hash_request {
+            let h = req.hash.safe_get_msg("Missing hash")?;
+            let maybe_tx_info = relay.ds.resolve_transaction_hash(&h).await?.ok_msg("Missing transaction info")?;
+            let mut result = ResolveHashResponse::default();
+            result.transaction_info = Some(maybe_tx_info);
+            response.resolve_hash_response = Some(result);
         }
 
         if let Some(r) = &request.get_contract_state_marker_request {
