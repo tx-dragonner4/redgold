@@ -12,6 +12,7 @@ use crate::core::resolve::resolve_output::ResolvedOutputChild;
 use async_trait::async_trait;
 use futures::{future, SinkExt, TryFutureExt};
 use itertools::Itertools;
+use serde::{Deserialize, Serialize};
 use redgold_common::flume_send_help::SendErrorInfo;
 use redgold_keys::transaction_support::InputSupport;
 use redgold_schema::errors::into_error::ToErrorInfo;
@@ -41,7 +42,7 @@ trait SingleResolver {
 //
 // }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct ResolvedInput {
     pub input: Input,
     pub parent_transaction: Transaction,
@@ -178,6 +179,7 @@ pub async fn resolve_input(
 )
                            -> Result<ResolvedInput, ErrorInfo> {
     metrics::counter!("redgold.transaction.resolve.input").increment(1);
+    info!("Resolving input {}", input.json_or());
     let utxo_id = input.utxo_id.safe_get_msg("Missing utxo id")?;
     let u = utxo_id;
     let hash = u.transaction_hash.safe_get_msg("Missing transaction hash on input")?;
@@ -303,6 +305,13 @@ pub async fn resolve_input(
         parent_output,
     };
     resolved.verify_proof()?;
+    info!("Resolved input {} {} {} {} {}",
+        resolved.parent_transaction.hash_hex(),
+        resolved.internal_accepted,
+        resolved.internal_valid_index,
+        resolved.peer_valid_index.len(),
+        resolved.peer_invalid_index.len(),
+    );
     Ok(resolved)
 }
 
@@ -368,6 +377,7 @@ impl RuntimeRunErrorInfo for Arc<Runtime> {
 
 
 
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct ResolvedTransaction {
     /// Transaction under consideration, represents the active thread request and also the
     /// child transaction of the resolved parents.
@@ -446,22 +456,27 @@ pub async fn resolve_transaction(tx: &Transaction, relay: Relay
     let mut resolved_internally = true;
     let mut vec = vec![];
     let time = tx.time()?.clone();
-
+    let current_tx_hash = tx.calculate_hash().hex();
+    let final_invocation = "resolve_transaction_async_input";
+    info!("Resolving transaction {}", tx.calculate_hash().hex());
     // TODO: Have we verified this input contains all the signatures?
-    for result in future::join_all(tx.inputs.iter()
+    let resolve_futures = tx.inputs.iter()
         .filter(|i| i.floating_utxo_id.is_none())
         .map(|input|
-        async{tokio::spawn(resolve_input(input.clone(), relay.clone(),
-                                        // runtime.clone(),
-                                         peers.clone(), tx.signable_hash().clone(), true, time))
-            .await.map_err(|e| error_info(e.to_string()))}
-            .map_err(|mut e| {
-                e.with_detail("invocation", "resolve_transaction_async_input");
-                e.with_detail("current_tx_hash", tx.calculate_hash().hex());
-                e
-            })
-    ).collect_vec()).await {
-        let result = result??;
+            async {
+                let jh = tokio::spawn(resolve_input(input.clone(), relay.clone(),
+                                                    // runtime.clone(),
+                                                    peers.clone(), tx.signable_hash().clone(), true, time)).await;
+                let jhh = jh.error_info("Resolve input join handle failure")
+                    .and_then(|r| r);
+                jhh
+            }
+        ).collect_vec();
+    let vec1 = future::join_all(resolve_futures).await;
+    for result in vec1.into_iter() {
+        let result = result
+            .with_detail("current_tx_hash", current_tx_hash.clone())
+            .with_detail("final_invocation", final_invocation)?;
         if !result.internal_accepted {
             relay.unknown_resolved_inputs.sender.send_rg_err(result.clone()).mark_abort()?;
             resolved_internally = false;
@@ -474,17 +489,10 @@ pub async fn resolve_transaction(tx: &Transaction, relay: Relay
         resolved_internally,
         descendents: vec![],
     };
+    info!("Resolved transaction {} {} {}",
+        resolved.transaction.hash_hex(),
+        resolved.resolved_internally,
+        resolved.fixed_resolutions.len()
+    );
     Ok(resolved)
     }
-// }
-//
-// #[test]
-// fn test_hashmap() {
-//     let tx = create_test_genesis_transaction();
-//     let h = tx.calculate_hash();
-//     let mut m: HashMap<Hash, Transaction> = HashMap::default();
-//     m.insert(h.clone(), tx.clone());
-//     let result = m.get(&h);
-//     let t2 = result.expect("transaction not found");
-//     assert_eq!(t2, &tx);
-// }

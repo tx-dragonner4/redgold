@@ -40,7 +40,7 @@ use redgold_schema::structs::BatchTransactionResolveResponse;
 use redgold_schema::structs::{AboutNodeRequest, AboutNodeResponse, ErrorInfo, GetPartiesInfoResponse, GetPeersInfoRequest, GetPeersInfoResponse, Hash, PublicKey, QueryObservationProofResponse, RecentDiscoveryTransactionsResponse, ResolveCodeResponse, SubmitTransactionRequest, TransactionEntry, UtxoId, UtxoValidResponse};
 use redgold_schema::util::lang_util::{SameResult, WithMaxLengthString};
 use redgold_schema::util::timers::PerfTimer;
-use redgold_schema::{error_info, structs, RgResult, SafeOption};
+use redgold_schema::{data_request, error_info, message, structs, RgResult, SafeOption};
 // use svg::Node;
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
@@ -50,6 +50,7 @@ use tracing::{debug, error, info, trace};
 use redgold_node_core::services::monero::{MoneroSyncInteraction, MoneroWalletMessage, MoneroWalletMessageType, MoneroWalletResponse};
 use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::util::times::current_time_millis;
+use crate::util;
 
 #[derive(Clone)]
 pub struct PeerRxEventHandler<E> where E: ExternalNetworkResources + Send {
@@ -387,6 +388,41 @@ impl<E> PeerRxEventHandler<E> where E: ExternalNetworkResources + Send + 'static
             };
             response.batch_transaction_resolve_response = Some(res);
         }
+
+        if let Some(r) = request.request.as_ref() {
+            match r {
+                message::request::Request::RecentDiscoveryLiveUtxoRequest(r) => {
+                    let mut utxos = vec![];
+                    let ct = util::current_time_millis_i64();
+                    let ctm1 = ct - 1000 * 60 * 60 * 24;
+                    let entries = relay.ds.utxo.utxo_filter_time(ctm1, ct).await?;
+                    for e in entries {
+                        if let Some(id) = e.utxo_id.as_ref().and_then(|u| u.transaction_hash.as_ref()) {
+                            let tx = relay.ds.transaction_store.query_accepted_tx(id).await?;
+                            if let Some(tx) = tx {
+                                let utxo = data_request::FullUtxoInfo {
+                                    utxo: Some(e),
+                                    parent_transaction: Some(tx),
+                                };
+                                utxos.push(utxo);
+                            }
+                        }
+                    }
+                    let mut res = message::response::Response::RecentDiscoveryLiveUtxoResponse(
+                        data_request::RecentDiscoveryLiveUtxoResponse {
+                            utxos,
+                            pagination: None,
+                        }
+                    );
+                    response.response = Some(res);
+                }
+                _ => {
+                    "Unknown request".to_error()?;
+                }
+            }
+        }
+
+
         let self_public = relay.node_config.public_key();
         // Verified requests only below here
         if auth_required {

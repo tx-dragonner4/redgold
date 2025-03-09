@@ -8,7 +8,9 @@ use redgold_schema::util::xor_distance::XorfConvDistanceSubset;
 use redgold_schema::{error_info, RgResult, SafeOption};
 use std::collections::HashSet;
 use std::time::Duration;
+use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct ResolvedOutputChild {
     output: Output,
     resolve: ResolveCodeResponse
