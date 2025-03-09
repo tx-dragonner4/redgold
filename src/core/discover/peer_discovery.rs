@@ -175,8 +175,7 @@ impl TryRecvForEach<DiscoveryMessage> for Discovery {
                     .with_detail("node_metadata", message.node_metadata.json_or())
             }
         };
-        done.log_error().ok();
-        if done.is_ok() {
+        if done.log_error().is_ok() {
             debug!("Discovery success for peer: {}", message.node_metadata.long_identifier());
         }
         Ok(())

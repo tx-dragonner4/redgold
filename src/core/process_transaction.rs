@@ -615,6 +615,38 @@ impl TransactionProcessContext {
             }
         }
 
+
+
+        let mut retries = 0;
+        let mut threshold_met = false;
+        let pks = self.relay.node_config.seeds_now_pk();
+        let threshold = pks.len() / 2;
+        loop {
+            self.collect_peer_proofs(&hash, &mut observation_proofs).await?;
+            retries += 1;
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let stored_proofs = self.relay.ds.observation.select_observation_edge(&hash).await?;
+            // tracing::info!("Found {:?} stored proofs in ds", stored_proofs.len());
+            observation_proofs.extend(stored_proofs);
+            let mut num_proofs = 0;
+            for pk in pks.iter() {
+                let has_proof = observation_proofs.iter()
+                    .any(|op| op.proof.as_ref().and_then(|p| p.public_key.as_ref()) == Some(pk));
+                if has_proof {
+                    num_proofs += 1;
+                }
+            }
+            threshold_met = num_proofs >= threshold;
+            if threshold_met || retries > 20 {
+                break;
+            }
+        };
+        if !threshold_met {
+            Err(error_info("Failed to meet threshold for acceptance after pending"))
+                .with_detail("num_proofs", observation_proofs.len().to_string())
+                .with_detail("threshold", threshold.to_string())?
+        }
+
         // tracing::info!("Finalizing transaction stage started");
 
         let prf = self.observe(validation_type, State::Accepted).await?;
@@ -634,6 +666,8 @@ impl TransactionProcessContext {
 
         let mut retries = 0;
         loop {
+
+            self.collect_peer_proofs(&hash, &mut observation_proofs).await?;
             retries += 1;
             tokio::time::sleep(Duration::from_secs(1)).await;
             let stored_proofs = self.relay.ds.observation.select_observation_edge(&hash).await?;
@@ -656,37 +690,8 @@ impl TransactionProcessContext {
         // TODO: Query our internal datastore for all obs proofs, and extend based on that
 
         // TODO: periodic process to clean mempool in event of thread processing crash?
-        let peers = self.relay.trusted_nodes().await?;
-        // let peers = self.relay.ds.peer_store.active_nodes(None).await?;
-        let mut obs_proof_req = Request::default();
-        obs_proof_req.query_observation_proof_request = Some(QueryObservationProofRequest {
-            hash: Some(hash.clone())
-        });
 
-        if !peers.is_empty() {
-            // tracing::info!("Collecting observation proofs from {} peers", peers.len());
-            let results = Relay::broadcast(self.relay.clone(),
-                                           peers, obs_proof_req,
-                                           // self.tx_process.clone(),
-                                           Some(
-                                               Duration::from_secs(10))).await;
-            for (pk, r) in results {
-                match r {
-                    Ok(r) => {
-                        let num_proofs = r.clone().query_observation_proof_response.map(|o| o.observation_proof.len()).unwrap_or(0);
-                        // tracing::info!("Received {:?} observation proofs from peer: {}", num_proofs,  pk.short_id());
-                        if let Some(obs_proof) = r.query_observation_proof_response {
-                            observation_proofs.extend(obs_proof.observation_proof);
-                        }
-                    }
-                    Err(e) => {
-                        tracing::error!("Error collecting observation proofs from peer: {} error: {}", pk.short_id(), e.json_or())
-                    }
-                }
-            }
-        } else {
-            tracing::info!("No peers to collect observation proofs from");
-        }
+        self.collect_peer_proofs(&hash, &mut observation_proofs).await?;
 
         observation_proofs.extend(self.relay.ds.observation.select_observation_edge(&hash).await?);
 
@@ -749,6 +754,41 @@ impl TransactionProcessContext {
         // TODO: Rename Finalized to Accepted
 
         Ok(submit_response)
+    }
+
+    async fn collect_peer_proofs(&mut self, hash: &Hash, observation_proofs: &mut HashSet<ObservationProof>) -> Result<(), ErrorInfo> {
+        let peers = self.relay.trusted_nodes().await?;
+        // let peers = self.relay.ds.peer_store.active_nodes(None).await?;
+        let mut obs_proof_req = Request::default();
+        obs_proof_req.query_observation_proof_request = Some(QueryObservationProofRequest {
+            hash: Some(hash.clone())
+        });
+
+        if !peers.is_empty() {
+            // tracing::info!("Collecting observation proofs from {} peers", peers.len());
+            let results = Relay::broadcast(self.relay.clone(),
+                                           peers, obs_proof_req,
+                                           // self.tx_process.clone(),
+                                           Some(
+                                               Duration::from_secs(10))).await;
+            for (pk, r) in results {
+                match r {
+                    Ok(r) => {
+                        let num_proofs = r.clone().query_observation_proof_response.map(|o| o.observation_proof.len()).unwrap_or(0);
+                        // tracing::info!("Received {:?} observation proofs from peer: {}", num_proofs,  pk.short_id());
+                        if let Some(obs_proof) = r.query_observation_proof_response {
+                            observation_proofs.extend(obs_proof.observation_proof);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::error!("Error collecting observation proofs from peer: {} error: {}", pk.short_id(), e.json_or())
+                    }
+                }
+            }
+        } else {
+            tracing::info!("No peers to collect observation proofs from");
+        }
+        Ok(())
     }
 
     // TODO: WArning this is actually wrong and will break everything, fix the done condition

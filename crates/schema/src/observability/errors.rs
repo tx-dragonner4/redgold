@@ -29,14 +29,13 @@ pub fn convert_trace_log_level(level: String) -> tracing::Level {
 }
 
 pub trait Loggable<T> {
-    fn log_error(&self) -> RgResult<T>;
+    fn log_error(self) -> RgResult<T>;
 }
 
 impl<T> Loggable<T> for RgResult<T> where T: Clone {
     // TODO: Better here to do a map_err and then return self to avoid the clone?
-    fn log_error(&self) -> RgResult<T> {
-        self.as_ref()
-            .map_err(|e| {
+    fn log_error(self) -> RgResult<T> {
+        self.map_err(|e| {
                 let e2 = e.clone();
                 if !e2.skip_logging {
                     let ser = e2.json_or();
@@ -54,7 +53,7 @@ impl<T> Loggable<T> for RgResult<T> where T: Clone {
                     }
                 }
                 e.clone()
-            }).map(|t| t.clone())
+            })
     }
 }
 

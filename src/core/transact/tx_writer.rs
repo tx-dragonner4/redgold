@@ -131,6 +131,7 @@ impl TxWriter {
                         }
                     }
                 }
+                self.relay.ds.utxo.delete_utxo(&utxo, None).await.log_error().ok();
             }
             self.relay.ds.utxo.delete_utxo_child_entry_for_child_transaction_hash(&next.hash_or()).await.log_error().ok();
 

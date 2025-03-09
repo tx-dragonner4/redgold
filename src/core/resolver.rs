@@ -125,12 +125,11 @@ pub async fn resolve_transaction_hash(
     let mut resolve = ResolveTransactionHashResult::default();
     resolve.hash = hash.clone();
     for result in results {
-        if let Some(pk) = result
+        if let Some(pk) = result.clone()
             .log_error()
             .with_err_count("redgold_transaction_resolve_hash_errors")
-            .as_ref()
             .ok()
-            .and_then(|r| r.public()) {
+            .and_then(|r| r.public().cloned()) {
             match validate_single_result(hash, result) {
                 Ok((tx, proofs, valid_idx)) => {
                     // double check all TX same here.
