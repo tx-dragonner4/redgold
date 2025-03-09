@@ -14,7 +14,7 @@ use redgold_schema::{RgResult, SafeOption};
 use tracing::info;
 
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct TransactionWithSender {
     pub transaction: Transaction,
     pub sender: flume::Sender<RgResult<()>>,
@@ -23,14 +23,14 @@ pub struct TransactionWithSender {
     pub update_utxo: bool
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Rollback {
     pub transaction: Transaction,
     pub sender: flume::Sender<RgResult<()>>,
     pub reason: ErrorInfo
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum TxWriterMessage {
     WriteTransaction(TransactionWithSender),
     Rollback(Rollback),
@@ -172,6 +172,7 @@ impl TxWriter {
                     .with_detail("rejection", tws.rejection_reason.json_or())
                     .log_error()
                     .with_err_count("redgold_transaction_tx_writer_write_transaction_error");
+                info!("Tx writer sending result finished for {}", tws.transaction.hash_hex());
                 tws.sender.send_rg_err(result.clone())?;
                 result.bubble_abort()?
             }
@@ -182,6 +183,7 @@ impl TxWriter {
                     .with_detail("rejection", tws.reason.json_or())
                     .log_error()
                     .with_err_count("redgold_transaction_tx_writer_rollback_transaction_error");
+                info!("Tx writer sending result finished for {}", tws.transaction.hash_hex());
                 tws.sender.send_rg_err(result.clone())?;
                 result.bubble_abort()?
             }
@@ -193,6 +195,7 @@ impl TxWriter {
 #[async_trait]
 impl TryRecvForEach<TxWriterMessage> for TxWriter {
     async fn try_recv_for_each(&mut self, message: TxWriterMessage) -> RgResult<()> {
+        info!("Tx writer received message: {:?}", message);
         self.process_message(message).await
     }
 }
