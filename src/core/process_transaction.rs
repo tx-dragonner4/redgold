@@ -393,6 +393,7 @@ impl TransactionProcessContext {
                                                 self.relay.clone(),
                                                 // self.tx_process.clone()
         ).await?;
+        info!("Resolved transaction {} with resolver data {}", hash.hex(), resolver_data.json_or());
         resolver_data.validate_input_output_amounts_match()?;
         resolver_data.validate_resolved_fees(&self.relay.default_fee_addrs())?;
         transaction = resolver_data.with_enriched_inputs()?;

@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use redgold_common_no_wasm::stream_handlers::IntervalFold;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
-use redgold_schema::observability::errors::EnhanceErrorInfo;
+use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::structs::{Hash, Transaction, UtxoId};
 use redgold_schema::{error_info, RgResult};
 use std::collections::HashSet;
@@ -88,7 +88,9 @@ impl RecentParityCheck {
 #[async_trait]
 impl IntervalFold for RecentParityCheck {
     async fn interval_fold(&mut self) -> RgResult<()> {
-        self.run().await.add("RecentParityCheck failure")
+        self.run().await
+            .add("RecentParityCheck failure")
+            .log_error()
             .email_on_error()
             .await
             .bubble_abort()?

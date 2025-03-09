@@ -25,7 +25,7 @@ use redgold_schema::proto_serde::{ProtoHashable, ProtoSerde};
 use redgold_schema::{error_info, ErrorInfoContext, RgResult, SafeOption};
 use tokio::runtime::Runtime;
 use tokio_stream::StreamExt;
-use tracing::info;
+use tracing::{error, info};
 use redgold_common::external_resources::PeerBroadcast;
 
 #[async_trait]
@@ -82,7 +82,7 @@ impl ResolvedInput {
 }
 
 
-#[derive(Default, Clone, Debug)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
 pub struct ResolveTransactionHashResult {
     pub hash: Hash,
     pub transaction: Option<Transaction>,
@@ -462,16 +462,23 @@ pub async fn resolve_transaction(tx: &Transaction, relay: Relay
     // TODO: Have we verified this input contains all the signatures?
     let resolve_futures = tx.inputs.iter()
         .filter(|i| i.floating_utxo_id.is_none())
-        .map(|input|
-            async {
-                let jh = tokio::spawn(resolve_input(input.clone(), relay.clone(),
-                                                    // runtime.clone(),
-                                                    peers.clone(), tx.signable_hash().clone(), true, time)).await;
-                let jhh = jh.error_info("Resolve input join handle failure")
-                    .and_then(|r| r);
-                jhh
+        .map(|input| {
+            let input_clone = input.clone();
+            let relay = relay.clone();
+            let peers_clone = peers.clone();
+            let signable_hash = tx.signable_hash().clone();
+            async move {
+                let jh = tokio::spawn(resolve_input(input_clone, relay, peers_clone, signable_hash, true, time)).await;
+                match jh {
+                    Ok(e) => { e }
+                    Err(e) => {
+                        error!("Panic or abort detected in resolve_input: {:?}", e);
+                        Err(ErrorInfo::error_info("Resolver panic detected explicitly"))
+                    }
+                }
             }
-        ).collect_vec();
+        }).collect_vec();
+    info!("Spawned resolver futures");
     let vec1 = future::join_all(resolve_futures).await;
     for result in vec1.into_iter() {
         let result = result
