@@ -297,7 +297,8 @@ impl<E> PeerRxEventHandler<E> where E: ExternalNetworkResources + Send + 'static
 
         if let Some(req) = &request.resolve_hash_request {
             let h = req.hash.safe_get_msg("Missing hash")?;
-            let maybe_tx_info = relay.ds.resolve_transaction_hash(&h).await?.ok_msg("Missing transaction info")?;
+            let mut maybe_tx_info = relay.ds.resolve_transaction_hash(&h).await?.ok_msg("Missing transaction info")?;
+            maybe_tx_info.queried_output_index_valid = req.output_index.map(|x| maybe_tx_info.valid_utxo_index.contains(&(x as i32)));
             let mut result = ResolveHashResponse::default();
             result.transaction_info = Some(maybe_tx_info);
             response.resolve_hash_response = Some(result);
