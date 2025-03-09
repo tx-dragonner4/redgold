@@ -14,14 +14,17 @@ use redgold_schema::conf::node_config::NodeConfig;
 use redgold_schema::config_data::ConfigData;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
-use redgold_schema::structs::ErrorInfo;
+use redgold_schema::structs::{ErrorInfo, NetworkEnvironment};
 use redgold_schema::util::times::{ToMillisFromTimeString, ToTimeString};
-use redgold_schema::{ErrorInfoContext, RgResult};
+use redgold_schema::{ErrorInfoContext, RgResult, SafeOption};
 use std::path::PathBuf;
 use tokio_stream::wrappers::ReadDirStream;
 use tokio_stream::StreamExt;
 use tracing::{error, info};
+use redgold_common::log::init_logger_once;
+use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::helpers::easy_json::EasyJson;
+use crate::node_config::EnvDefaultNodeConfig;
 
 #[async_trait]
 pub trait S3Constructor {
@@ -68,13 +71,34 @@ impl AwsBackup {
         }
     }
 
-    pub async fn can_do_backup(&self) -> bool {
-        if let (Some(bucket), server_index) = 
-            (self.relay.node_config.s3_backup(), 
-             self.relay.node_config.server_index()) {
-            return self.s3_ls(bucket, "".to_string()).await.is_ok()
+    pub async fn already_has_backup(&self) -> RgResult<bool> {
+        let ct = util::current_time_millis_i64();
+        let daily_prefix = self.daily_prefix();
+        info!("Listing keys with prefix {}", daily_prefix.clone());
+        let daily_keys = self.s3_ls(daily_prefix.clone()).await
+            .log_error().unwrap_or(vec![]);
+        info!("Daily keys: {:?}", daily_keys);
+        let max_key = daily_keys.iter().max();
+        info!("Max key: {:?}", max_key);
+        let split = max_key
+            .and_then(|x| x.strip_suffix("/"))
+            .and_then(|x| x.split("/").last());
+        info!("Split: {:?}", split);
+        let time_ms = split
+            .and_then(|x| x.to_string()
+                .to_millis_from_time_string_shorter_underscores()
+                .ok_msg("Failed to parse time string in AWS")
+                .with_detail("time_string", x.to_string())
+                .log_error().ok()
+            );
+        if let Some(time) = time_ms {
+            let diff = ct - time;
+            info!("Last backup: {} ms ago", diff);
+            if diff < 86400 * 1000 {
+                return Ok(true)
+            }
         }
-        false
+        Ok(false)
     }
 
     pub async fn backup_s3(&self) -> RgResult<()> {
@@ -83,14 +107,7 @@ impl AwsBackup {
         if let (Some(bucket), server_index) =
             (self.relay.node_config.s3_backup(),
              self.relay.node_config.server_index()) {
-
-            let daily_prefix = format!("daily/{}/{}", self.relay.node_config.network.to_std_string(), server_index);
-            // let weekly_prefix = format!("weekly/{}", server_index);
-            // let monthly_prefix = format!("monthly/{}", server_index);
-            info!("Listing keys in bucket {}", bucket);
-            let daily_keys = self.s3_ls(bucket, daily_prefix.clone()).await
-                .log_error().unwrap_or(vec![]);
-            if Self::has_recent_daily_backup(&daily_keys) {
+            if self.already_has_backup().await? {
                 info!("Skipping backup, not enough time has passed since last backup");
                 return Ok(());
             }
@@ -105,13 +122,19 @@ impl AwsBackup {
             //         self.s3_rm(bucket, oldest).await?;
             //     }
             // }
-            let daily_key = format!("{}/{}", daily_prefix.clone(), ct.to_time_string_shorter_underscores());
+            let daily_prefix = self.daily_prefix();
+            let daily_key = format!("{}{}", daily_prefix.clone(), ct.to_time_string_shorter_underscores());
             let parquet_exports = format!("{}/{}", daily_key, "parquet_exports");
             self.s3_upload_directory(&self.relay.node_config.env_data_folder().parquet_exports(), bucket.clone(), parquet_exports).await?;
         } else {
             info!("No s3_backup_bucket or server_index set")
         };
         Ok(())
+    }
+
+    fn daily_prefix(&self) -> String {
+        let server_index = self.relay.node_config.server_index();
+        format!("daily/{}/{}/", self.relay.node_config.network.to_std_string(), server_index)
     }
 
     fn has_recent_daily_backup(daily_keys: &Vec<String>) -> bool {
@@ -195,14 +218,16 @@ impl AwsBackup {
 
         Ok(())
     }
-
-    async fn s3_ls(&self, bucket: &String, prefix: String) -> Result<Vec<String>, ErrorInfo> {
+    async fn s3_ls(&self, prefix: String) -> Result<Vec<String>, ErrorInfo> {
+        let bucket = self.relay.node_config.s3_backup().cloned().unwrap_or("redgold-backups".to_string());
         let client = self.relay.node_config.config_data.s3_client().await;
         let ls_result = client.list_objects().bucket(bucket)
             .prefix(prefix.clone())
             .delimiter("/")
             .send().await.error_info("List failed").add(prefix.clone())?;
-        let keys = ls_result.contents().iter().flat_map(|content| {
+
+        // Get keys from Contents
+        let mut keys = ls_result.contents().iter().flat_map(|content| {
             let content_vec = content.to_vec();
             let keys = content_vec.iter()
                 .flat_map(|s3_object| s3_object.key())
@@ -210,6 +235,15 @@ impl AwsBackup {
                 .collect_vec();
             keys
         }).collect_vec();
+
+        // Also get keys from CommonPrefixes
+        if let Some(common_prefixes) = ls_result.common_prefixes() {
+            let prefix_keys = common_prefixes.iter().flat_map(|cp| {
+                cp.prefix().map(|p| p.to_string())
+            }).collect_vec();
+            keys.extend(prefix_keys);
+        }
+
         Ok(keys)
     }
 
@@ -217,7 +251,7 @@ impl AwsBackup {
 
         let client = self.relay.node_config.config_data.s3_client().await;
         // List all objects with prefix_source
-        let keys = self.s3_ls(bucket, prefix_source.clone()).await?;
+        let keys = self.s3_ls(prefix_source.clone()).await?;
 
         // Copy each object to prefix_destination
         for key in keys {
@@ -243,7 +277,7 @@ impl AwsBackup {
     async fn s3_rm(&self, bucket: &String, prefix: String) -> Result<(), ErrorInfo> {
 
         let client = self.relay.node_config.config_data.s3_client().await;
-        let keys = self.s3_ls(bucket, prefix.clone()).await?;
+        let keys = self.s3_ls(prefix.clone()).await?;
 
         if keys.is_empty() {
             info!("No objects found with prefix: {}", prefix);
@@ -303,7 +337,11 @@ impl IntervalFold for AwsBackup {
 #[ignore]
 #[tokio::test]
 async fn test_aws_backup() {
+    init_logger_once();
     // AwsBackup::s3_upload_directory(&PathBuf::from("./testdir"), "redgold-backups".to_string(), "testdir3".to_string()).await.unwrap();
-    // let res = AwsBackup::s3_ls(&"redgold-backups".to_string(), "testdir/testdir".to_string()).await.unwrap();
-    // println!("{:?}", res);
+    let nc = NodeConfig::by_env_with_args(NetworkEnvironment::Dev).await;
+    // println!("{:?}", nc);
+    let r = Relay::new(nc.clone()).await;
+    let res = AwsBackup::new(&r);
+    println!("{:?}", res.already_has_backup().await);
 }
