@@ -10,6 +10,7 @@ use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::structs::{Hash, Transaction, UtxoEntry, UtxoId};
 use redgold_schema::{error_info, RgResult};
 use std::collections::HashSet;
+use tracing::info;
 
 pub struct StatefulSanityCheck {
     relay: Relay
@@ -27,9 +28,10 @@ impl StatefulSanityCheck {
         let ct = util::current_time_millis_i64();
         // Last day of TX
         // info!("Started recent sanity check for parity");
-        let begin = ct - 1000 * 60 * 60 * 24;
+        let begin = ct - 1000 * 60 * 60 * 24 * 60; // Last 30 days.
         let live_utxo_recent = self.relay.ds.utxo
             .utxo_filter_time(begin, ct).await.mark_abort()?;
+        info!("Stateful sanity number of recent live UTXO {}", live_utxo_recent.len());
         self.validate_utxo_window(&live_utxo_recent).await?;
         Ok(())
     }

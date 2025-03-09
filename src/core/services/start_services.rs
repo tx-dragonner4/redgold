@@ -31,6 +31,7 @@ use redgold_crawler_native::coinbase_ws::run_decoded_coinbase_ws;
 use redgold_keys::word_pass_support::WordsPassNodeConfig;
 use redgold_node_core::services::monero::MoneroWalletSyncWriter;
 use redgold_schema::structs::SupportedCurrency;
+use crate::sanity::stateful_sanity::StatefulSanityCheck;
 
 impl Node {
     /**
@@ -191,6 +192,9 @@ impl Node {
         ));
         sjh.add("RecentParityCheck", run_interval_fold(
             RecentParityCheck::new(&relay), Duration::from_secs(3600), false
+        ));
+        sjh.add("StatefulSanityCheck", run_interval_fold(
+            StatefulSanityCheck::new(&relay), Duration::from_secs(600), false
         ));
 
         // if node_config.network.is_main_stage_network() {
