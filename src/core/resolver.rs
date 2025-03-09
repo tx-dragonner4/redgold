@@ -118,7 +118,7 @@ pub async fn resolve_transaction_hash(
     let results = relay.broadcast_async(
         relay.node_config.seeds_now_pk(),
         request,
-        Some(Duration::from_secs(10))
+        Some(Duration::from_secs(30))
     ).await?;
 
 

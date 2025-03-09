@@ -145,6 +145,7 @@ use redgold_schema::conf::node_config::NodeConfig;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::keys::words_pass::WordsPass;
 use redgold_schema::proto_serde::ProtoHashable;
+use crate::core::resolver::resolve_transaction_hash;
 
 impl LiveE2E {
     pub async fn build_tx(&self) -> RgResult<Option<Transaction>> {
@@ -167,8 +168,23 @@ impl LiveE2E {
             &self.relay.node_config.words(), &self.relay.node_config.network
         )?;
 
-        let spendable_utxos = Self::get_spendable_utxos(&self.relay.ds, map.clone()).await?;
+        let spendable_utxos_orig = Self::get_spendable_utxos(&self.relay.ds, map.clone()).await?;
+        let mut spendable_utxos = vec![];
+        for s in spendable_utxos_orig.iter() {
+            if let Some(utxo) = s.utxo_entry.utxo_id.as_ref() {
+                if let Some(h) = utxo.transaction_hash.as_ref() {
+                    let resolved = resolve_transaction_hash(&self.relay, &h, Some(utxo.output_index)).await?;
+                    if resolved.peer_valid_index.len() >= (self.relay.node_config.seeds_now_pk().len() / 2) {
+                        spendable_utxos.push(s.clone());
+                        info!("Spendable UTXO found for LiveE2E: {}", utxo.json_or());
+                    } else {
+                        error!("UTXO not valid for LiveE2E: {} {}", utxo.json_or(), resolved.json_or());
+                    }
+                }
+            }
+        }
         if spendable_utxos.is_empty() {
+            error!("No spendable UTXOs for LiveE2E");
             return Ok(None);
         }
 
