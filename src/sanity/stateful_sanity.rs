@@ -127,12 +127,17 @@ impl StatefulSanityCheck {
                         request,
                         Some(Duration::from_secs(30))
                     ).await.log_error()?;
+                    let num_results = results.len();
                     let mut err_count = 0 ;
                     let mut count = 0;
                     let mut tx_response_count = 0;
+                    let mut num_responses = 0;
+                    let mut num_resolve_responses = 0;
                     for r in results {
                         if let Ok(r) = r {
+                            num_responses += 1;
                             if let Some(r) = r.resolve_hash_response {
+                                num_resolve_responses += 1;
                                 if let Some(r) = r.transaction_info {
                                     tx_response_count += 1;
                                     if r.queried_output_index_valid == Some(false) {
@@ -153,7 +158,9 @@ impl StatefulSanityCheck {
                             info!("couldn't find tx for threshold {threshold} Transaction {} is valid for err_count {err_count} count {count} tx_response_count {tx_response_count}", hash.hex());
                         }
                     } else {
-                        info!("threshold {threshold} Transaction {} is valid for err_count {err_count} count {count} tx_response_count {tx_response_count}", hash.hex());
+                        info!("threshold {threshold} Transaction {} is valid for err_count {err_count} \
+                        count {count} tx_response_count {tx_response_count} num_respo {num_responses} num_resolv {num_resolve_responses}"
+                            , hash.hex());
                     }
                 }
             }
