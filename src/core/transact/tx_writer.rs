@@ -12,7 +12,7 @@ use redgold_schema::observability::errors::Loggable;
 use redgold_schema::structs::{ErrorInfo, Transaction};
 use redgold_schema::{RgResult, SafeOption};
 use tracing::info;
-
+use crate::sanity::stateful_sanity::{apply_rollback, rollback_dry_run};
 
 #[derive(Clone, Debug)]
 pub struct TransactionWithSender {
@@ -118,49 +118,10 @@ impl TxWriter {
     }
 
     async fn rollback_transaction(&self, tws: &Rollback) -> RgResult<()> {
-        let mut tx_to_remove = vec![tws.transaction.clone()];
-        let mut first_check = true;
-        while tx_to_remove.len() > 0 {
-            let next = tx_to_remove.pop().unwrap();
-            for utxo in next.output_utxo_ids() {
-                if let Ok(children) = self.relay.ds.utxo.utxo_children(utxo).await.log_error() {
-                    for (child_hash, _child_input_idx) in children {
-                        if let Some((resolved_tx, _err)) = self.relay.ds.transaction_store
-                            .query_maybe_transaction(&child_hash).await.log_error().ok().flatten() {
-                            tx_to_remove.push(resolved_tx.clone());
-                        }
-                    }
-                }
-                self.relay.ds.utxo.delete_utxo(&utxo, None).await.log_error().ok();
-            }
-            self.relay.ds.utxo.delete_utxo_child_entry_for_child_transaction_hash(&next.hash_or()).await.log_error().ok();
-
-            // First find all parent inputs and re-add their UTXOs to mark them as valid again.
-            for utxo in next.utxo_inputs() {
-                if let Some(h) = utxo.transaction_hash.as_ref() {
-                    if let Some((parent_tx, _err)) = self.relay.ds.transaction_store
-                        .query_maybe_transaction(&h).await.log_error().ok().flatten() {
-                        let entries = parent_tx.to_utxo_entries(parent_tx.time()?.clone() as u64);
-                        let entry = entries.get(utxo.output_index as usize);
-                        if let Some(e) = entry {
-                            if let Some(b) = self.relay.ds.utxo.utxo_id_valid(utxo).await.log_error().ok() {
-                                if !b {
-                                    self.relay.ds.insert_utxo_single_rollback_mode(e).await.log_error().ok();
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if first_check {
-                self.relay.ds.accept_transaction(
-                    &next, next.time()?.clone(), Some(tws.reason.clone()), false).await.log_error().ok();
-                first_check = false;
-            } else {
-                self.relay.ds.delete_transaction(&next.hash_or()).await?;
-            }
-        }
+        let dry_run = rollback_dry_run(&self.relay, &tws.transaction).await?;
+        info!("Rolling back transaction: {} {} {} {}", tws.transaction.hash_or(),
+            dry_run.deleted_transactions.len(), dry_run.deleted_utxos.len(), dry_run.added_utxos.len());
+        apply_rollback(&self.relay, dry_run, tws.reason.clone()).await?;
         Ok(())
     }
     pub async fn process_message(&mut self, message: TxWriterMessage) -> RgResult<()> {
