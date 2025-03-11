@@ -134,6 +134,9 @@ impl DataFolder {
         Self{path}
     }
 
+    pub fn replica(&self) -> PathBuf {
+        self.path.join("replica")
+    }
     pub fn all(&self) -> EnvDataFolder {
         self.by_env(NetworkEnvironment::All)
     }

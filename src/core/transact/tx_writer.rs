@@ -9,7 +9,7 @@ use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::observability::errors::Loggable;
-use redgold_schema::structs::{ErrorInfo, Transaction};
+use redgold_schema::structs::{ErrorInfo, State, Transaction, ValidationLiveness, ValidationType};
 use redgold_schema::{RgResult, SafeOption};
 use tracing::info;
 use crate::sanity::stateful_sanity::{apply_rollback, rollback_dry_run};
@@ -122,6 +122,12 @@ impl TxWriter {
         info!("Rolling back transaction: {} {} {} {}", tws.transaction.hash_or(),
             dry_run.deleted_transactions.len(), dry_run.deleted_utxos.len(), dry_run.added_utxos.len());
         apply_rollback(&self.relay, dry_run, tws.reason.clone()).await?;
+        // self.relay.observe_tx(
+        //     &tws.transaction.hash_or(),
+        //     State::Reverted,
+        //     ValidationType::Full,
+        //     ValidationLiveness::Live
+        // ).await?;
         Ok(())
     }
     pub async fn process_message(&mut self, message: TxWriterMessage) -> RgResult<()> {

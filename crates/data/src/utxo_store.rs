@@ -354,4 +354,29 @@ impl UtxoStore {
         Ok(res)
     }
 
+
+    pub async fn utxo_id_filter_time(
+        &self,
+        start: i64,
+        end: i64
+    ) -> Result<Vec<UtxoId>, ErrorInfo> {
+
+        let mut pool = self.ctx.pool().await?;
+        let rows = sqlx::query!(
+            r#"SELECT transaction_hash, output_index FROM utxo WHERE time >= ?1 AND time < ?2"#,
+            start,
+            end
+        )
+            .fetch_all(&mut *pool)
+            .await;
+        let rows_m = DataStoreContext::map_err_sqlx(rows)?;
+        let mut res = vec![];
+        for row in rows_m {
+            let hash = Hash::new_from_proto(row.transaction_hash)?;
+            let output_index = row.output_index as i64;
+            res.push(UtxoId::new(&hash, output_index));
+        }
+        Ok(res)
+    }
+
 }

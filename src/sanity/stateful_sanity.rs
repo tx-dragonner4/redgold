@@ -196,7 +196,7 @@ impl StatefulSanityCheck {
                             .query_maybe_transaction(&hash).await {
                             let detail = rollback_dry_run(&self.relay, &tx).await?;
                             details.push(detail);
-                            // self.relay.rollback_transaction(&tx, detail.str_details().to_error_info()).await.log_error()?;
+                            self.relay.rollback_transaction(&tx, detail.str_details().to_error_info()).await.log_error()?;
                         } else {
                             // info!("couldn't find tx for threshold {threshold} Transaction {} is valid for err_count {err_count} count {count} tx_response_count {tx_response_count}", hash.hex());
                         }

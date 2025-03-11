@@ -895,6 +895,7 @@ message DownloadResponse {
   repeated ObservationEdge observation_edges = 4;
   bool complete_response = 5;
   repeated Hash hashes = 6;
+  repeated UtxoId utxo_ids = 7;
 }
 
 message GetPeersInfoRequest {

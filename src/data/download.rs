@@ -160,36 +160,47 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
     // First bootstrap off UTXO set within peer distance
     let start_time = util::current_time_millis_i64();
 
-    let utxo_hashes = get_all_hashes(
+    let utxo_ids = get_all_utxo_ids(
         &relay, bootstrap_pks.clone(), start_time, DownloadDataType::UtxoHash
     ).await?;
 
-    gauge!("redgold_download_utxo_hashes", &relay.node_config.gauge_id()).set(utxo_hashes.len() as f64);
+    gauge!("redgold_download_utxo_hashes", &relay.node_config.gauge_id()).set(utxo_ids.len() as f64);
 
-    // TODO: FP
+    let threshold = bootstrap_pks.len() / 2;
+    let threshold_utxo_ids = utxo_ids.into_iter()
+    .filter(|(_, pks)| pks.len() >= threshold)
+    .map(|(utxo_id, _)| utxo_id)
+    .collect::<HashSet<_>>();
+    gauge!("redgold_download_utxo_ids_threshold", &relay.node_config.gauge_id()).set(threshold_utxo_ids.len() as f64);
 
-    let missing_utxo_tx_hashes = filter_known_hashes(&relay, &utxo_hashes).await?;
+    let missing_utxo_ids = filter_known_utxo_ids(&relay, &threshold_utxo_ids).await?;
 
-    gauge!("redgold_download_utxo_missing_hashes", &relay.node_config.gauge_id()).set(missing_utxo_tx_hashes.len() as f64);
+    gauge!("redgold_download_utxo_missing_hashes", &relay.node_config.gauge_id()).set(missing_utxo_ids.len() as f64);
 
     // Live UTXO transactions merged
 
-    info!("Missing UTXO hashes on download: {}", missing_utxo_tx_hashes.len());
-    batch_resolve_txs(&relay, missing_utxo_tx_hashes, &bootstrap_pks, false).await?;
+    info!("Missing UTXO hashes on download: {}", missing_utxo_ids.len());
+    batch_resolve_txs(&relay, missing_utxo_ids
+        .iter().flat_map(|utxo_id| utxo_id.transaction_hash.as_ref().cloned())
+        .collect(), &bootstrap_pks, false, true).await?;
 
 
     // Historical Transactions -- todo: truncate time based on disk space
     let historical_tx_hashes = get_all_hashes(
-        &relay, bootstrap_pks.clone(), start_time, DownloadDataType::TransactionHash
+        &relay, bootstrap_pks.clone(), start_time, DownloadDataType::TransactionHash,
     ).await?;
 
     gauge!("redgold_download_tx_hashes", &relay.node_config.gauge_id()).set(historical_tx_hashes.len() as f64);
 
-    let missing_historical_tx_hashes = filter_known_hashes(&relay, &historical_tx_hashes).await?;
+    let historical_threshold_tx_hashes = historical_tx_hashes.iter()
+    .filter(|(_, pks)| pks.len() >= threshold).map(|(h, _)| h.clone()).collect::<HashSet<_>>();
+
+    gauge!("redgold_download_tx_hashes_threshold", &relay.node_config.gauge_id()).set(historical_threshold_tx_hashes.len() as f64);
+    let missing_historical_tx_hashes = filter_known_hashes(&relay, &historical_threshold_tx_hashes).await?;
 
     gauge!("redgold_download_tx_missing_hashes", &relay.node_config.gauge_id()).set(missing_historical_tx_hashes.len() as f64);
 
-    batch_resolve_txs(&relay, missing_historical_tx_hashes, &bootstrap_pks, false).await?;
+    batch_resolve_txs(&relay, missing_historical_tx_hashes, &bootstrap_pks, false, false).await?;
 
     // Historical Observations -- todo: truncate time based on disk space, and/or truncate by live utxo set
 
@@ -197,14 +208,17 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
         &relay, bootstrap_pks.clone(), start_time, DownloadDataType::ObservationTxHash
     ).await?;
 
+    let observation_threshold_hashes = observation_hashes.iter()
+    .filter(|(_, pks)| pks.len() >= threshold).map(|(h, _)| h.clone()).collect::<HashSet<_>>();
+
+    gauge!("redgold_download_obs_hashes_threshold", &relay.node_config.gauge_id()).set(observation_threshold_hashes.len() as f64);
     gauge!("redgold_download_obs_hashes", &relay.node_config.gauge_id()).set(observation_hashes.len() as f64);
 
-    let missing_obs_hashes = filter_known_observation_hashes(&relay, &observation_hashes).await?;
+    let missing_obs_hashes = filter_known_observation_hashes(&relay, &observation_threshold_hashes).await?;
 
     gauge!("redgold_download_obs_missing_hashes", &relay.node_config.gauge_id()).set(missing_obs_hashes.len() as f64);
 
-    batch_resolve_txs(&relay, missing_obs_hashes, &bootstrap_pks, true).await?;
-
+    batch_resolve_txs(&relay, missing_obs_hashes, &bootstrap_pks, true, false).await?;
 
 
     // let recent = relay.ds.transaction_store.query_recent_transactions(Some(1), None).await?;
@@ -258,6 +272,27 @@ async fn filter_known_hashes(relay: &Relay, hashes: &HashSet<Hash>) -> Result<Ve
     Ok(missing_utxo_tx_hashes)
 }
 
+async fn filter_known_utxo_ids(relay: &Relay, utxo_ids: &HashSet<UtxoId>) -> Result<Vec<UtxoId>, ErrorInfo> {
+    let mut missing_utxo_ids = vec![];
+
+    for utxo_id in utxo_ids {
+        if let Some(h) = utxo_id.transaction_hash.as_ref() {
+            if relay.ds.utxo.utxo_id_valid(utxo_id).await? {
+                continue;
+            }
+            let tx = relay.ds.transaction_store.query_maybe_transaction(&h).await?;
+
+            let children = relay.ds.utxo.utxo_children(utxo_id).await?;
+            if children.is_empty() && tx.is_none() {
+                missing_utxo_ids.push(utxo_id.clone());
+            } else {
+                error!("UTXO ID {} has mismatched state with tx {}", utxo_id.format_str(), tx.json_or());
+            }
+        }
+    }
+    Ok(missing_utxo_ids)
+}
+
 async fn filter_known_observation_hashes(relay: &Relay, obs_hash: &HashSet<Hash>) -> Result<Vec<Hash>, ErrorInfo> {
     let mut missing = vec![];
 
@@ -270,7 +305,8 @@ async fn filter_known_observation_hashes(relay: &Relay, obs_hash: &HashSet<Hash>
     Ok(missing)
 }
 
-async fn batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>, is_observation: bool)
+async fn 
+batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>, is_observation: bool, update_utxo: bool)
 -> RgResult<()> {
 
     let mut still_missing = missing_hashes.clone();
@@ -289,7 +325,7 @@ async fn batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_p
                                 relay.ds.observation.insert_observation_and_edges(txa).await?;
                             } else {
                                 relay.ds.accept_transaction(
-                                    &txa, tx.time as i64, None, true
+                                    &txa, tx.time as i64, None, update_utxo
                                 ).await?;
                             }
                         }
@@ -338,7 +374,7 @@ async fn process_batch_resolve(
 
 pub async fn get_all_hashes(
     r: &Relay, bootstrap_pks: Vec<PublicKey>, start_time: i64, data_type: DownloadDataType
-) -> RgResult<HashSet<Hash>> {
+) -> RgResult<HashMap<Hash, HashSet<PublicKey>>> {
 
     let mut futs = vec![];
 
@@ -349,16 +385,46 @@ pub async fn get_all_hashes(
 
     let res = futures::future::join_all(futs).await;
 
-    let mut all = HashSet::new();
+    let mut all = HashMap::new();
     let pk = r.node_config.public_key();
 
     let pi = r.partition_info().await?;
     for result in res {
-        if let Ok(hashes) = result.log_error() {
+        if let Ok((hashes, pk)) = result.log_error() {
             for h in hashes {
-                if pi.tx_hash_distance(&h, &pk) {
-                    all.insert(h);
-                }
+                all.entry(h).or_insert_with(|| HashSet::new()).insert(pk.clone());
+                // if pi.tx_hash_distance(&h, &pk) {
+                //     all.insert(h);
+                // }
+            }
+        }
+    }
+
+    Ok(all)
+
+}
+
+pub async fn get_all_utxo_ids(
+    r: &Relay, bootstrap_pks: Vec<PublicKey>, start_time: i64, data_type: DownloadDataType
+) -> RgResult<HashMap<UtxoId, HashSet<PublicKey>>> {
+
+    let mut futs = vec![];
+
+    for pk in bootstrap_pks {
+        let fut = download_utxo_ids_all(r, pk.clone(), start_time, data_type);
+        futs.push(fut);
+    }
+
+    let res = futures::future::join_all(futs).await;
+
+    let mut all = HashMap::new();
+    let pk = r.node_config.public_key();
+
+    let pi = r.partition_info().await?;
+    for result in res {
+        if let Ok((hashes, pk)) = result.log_error() {
+            for h in hashes {
+                all.entry(h).or_insert_with(|| HashSet::new()).insert(pk.clone());
             }
         }
     }
@@ -381,7 +447,7 @@ async fn download_hashes_all_time(
     pk: PublicKey,
     start_time: i64,
     download_data_type: DownloadDataType,
-) -> RgResult<HashSet<Hash>> {
+) -> RgResult<(HashSet<Hash>, PublicKey)> {
 
     let mut no_data_count = 0;
     let mut cur_end = start_time;
@@ -405,8 +471,43 @@ async fn download_hashes_all_time(
         }
         cur_end = prev;
     }
-    Ok(hashes)
+    Ok((hashes, pk))
 }
+
+
+// TODO: Cutoff times
+async fn download_utxo_ids_all(
+    r: &Relay,
+    pk: PublicKey,
+    start_time: i64,
+    download_data_type: DownloadDataType,
+) -> RgResult<(HashSet<UtxoId>, PublicKey)> {
+
+    let mut no_data_count = 0;
+    let mut cur_end = start_time;
+
+    let mut utxo_ids = HashSet::new();
+
+    while no_data_count < 3 {
+        let prev = cur_end - 1000 * 60 * 60 * 24 * 5; // 5 days per request
+
+        let response = download_msg(
+            &r, prev, cur_end, download_data_type, pk.clone()
+        ).await?;
+
+        let got_data = response.utxo_ids.len() > 0;
+        if got_data {
+            no_data_count = 0;
+            let these_utxo_ids: Vec<UtxoId> = response.utxo_ids.clone();
+            utxo_ids.extend(these_utxo_ids);
+        } else {
+            no_data_count += 1;
+        }
+        cur_end = prev;
+    }
+    Ok((utxo_ids, pk))
+}
+
 
 async fn download_genesis(relay: &Relay, bootstrap_pks: Vec<PublicKey>) -> Result<Option<i64>, ErrorInfo> {
     if relay.ds.config_store.get_genesis().await?.is_none() {
@@ -454,12 +555,6 @@ pub async fn process_download_request(
         let dtype = DownloadDataType::from_i32(download_request.data_type);
         if let Some(d) = dtype {
             match d {
-                DownloadDataType::UtxoHash => {
-                    relay.ds.utxo.utxo_tx_hashes_time(
-                        download_request.start_time as i64,
-                        download_request.end_time as i64,
-                    ).await?
-                }
                 DownloadDataType::TransactionHash => {
                     relay.ds.transaction_store.accepted_time_tx_hashes(
                         download_request.start_time as i64,
@@ -476,6 +571,14 @@ pub async fn process_download_request(
             }
         } else {
             vec![]
+        }
+    };
+
+    let utxo_ids = {
+        if download_request.data_type != DownloadDataType::UtxoHash as i32 {
+            vec![]
+        } else {
+            relay.ds.utxo.utxo_id_filter_time(download_request.start_time as i64, download_request.end_time as i64).await?
         }
     };
     Ok(DownloadResponse {
@@ -527,6 +630,7 @@ pub async fn process_download_request(
         },
         // TODO: not this
         complete_response: true,
-        hashes: hashes
+        hashes: hashes,
+        utxo_ids,
     })
 }
