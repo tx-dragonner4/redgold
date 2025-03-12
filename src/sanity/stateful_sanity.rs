@@ -11,6 +11,7 @@ use redgold_schema::structs::{ErrorInfo, Hash, ResolveHashRequest, Transaction, 
 use redgold_schema::{error_info, RgResult};
 use std::collections::HashSet;
 use std::time::Duration;
+use metrics::counter;
 use serde::{Deserialize, Serialize};
 use tracing::info;
 use redgold_schema::errors::into_error::ToErrorInfo;
@@ -59,17 +60,20 @@ pub async fn apply_rollback(
 ) -> RgResult<()> {
     for next in event.deleted_transactions.iter() {
         info!("Rollback deleting transaction {}", next.hash_hex());
+        counter!("redgold_transaction_tx_writer_rollback_delete_transaction").increment(1);
         relay.ds.delete_transaction(&next.hash_or()).await?;
         relay.ds.accept_transaction(
             &next, next.time()?.clone(), Some(reason.clone()), false
         ).await.log_error().ok();
     }
     for utxo in event.deleted_utxos.iter() {
+        counter!("redgold_transaction_tx_writer_rollback_delete_utxo").increment(1);
         info!("Rollback deleting utxo {}", utxo.json_or());
         relay.ds.utxo.delete_utxo(&utxo, None).await.log_error().ok();
     }
     for utxo in event.added_utxos_excluding_deleted() {
         info!("Rollback adding utxo {}", utxo.json_or());
+        counter!("redgold_transaction_tx_writer_rollback_add_utxo").increment(1);
         relay.ds.insert_utxo_single_rollback_mode(&utxo).await.log_error()?;
     }
     Ok(())

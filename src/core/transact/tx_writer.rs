@@ -131,7 +131,7 @@ impl TxWriter {
         Ok(())
     }
     pub async fn process_message(&mut self, message: TxWriterMessage) -> RgResult<()> {
-        counter!("redgold.transaction.tx_writer.process_message").increment(1);
+        counter!("redgold_transaction_tx_writer_process_message").increment(1);
         match message {
             TxWriterMessage::WriteTransaction(tws) => {
                 let result = self.write_transaction(&tws).await

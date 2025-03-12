@@ -42,12 +42,12 @@ impl RecentDownload {
                 }
             }
             if store {
-                counter!("redgold.recent_download.accepted_transactions").increment(1);
+                counter!("redgold_recent_download_accepted_transactions").increment(1);
                 self.relay.write_transaction(
                     &update.parent_transaction,
                     update.parent_transaction.time()?.clone(),
                     None,
-                    true
+                    false
                 ).await?;
                 //
                 // for u in &update.parent_transaction.utxo_outputs().unwrap_or(vec![]) {
