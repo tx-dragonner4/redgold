@@ -174,6 +174,20 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
     .collect::<HashSet<_>>();
     gauge!("redgold_download_utxo_ids_threshold", &relay.node_config.gauge_id()).set(threshold_utxo_ids.len() as f64);
 
+    let threshold_discard_utxo_ids = relay.ds.utxo
+    .utxo_id_filter_time(0, util::current_time_millis_i64()).await?
+    .into_iter().filter(|utxo_id| !threshold_utxo_ids.contains(utxo_id)).collect::<Vec<_>>();
+    gauge!("redgold_download_utxo_ids_threshold_discard", &relay.node_config.gauge_id()).set(threshold_discard_utxo_ids.len() as f64);
+
+    for utxo_id in threshold_discard_utxo_ids {
+        if let Some(h) = utxo_id.transaction_hash.as_ref() {
+            let t = relay.ds.transaction_store.query_maybe_transaction(h).await?;
+            if let Some((tx, _)) = t {  
+                relay.rollback_transaction(&tx, "Rollback utxo id not in threshold".to_error_info()).await?;
+            }
+        }
+    }
+    
     let missing_utxo_ids = filter_known_utxo_ids(&relay, &threshold_utxo_ids).await?;
 
     gauge!("redgold_download_utxo_missing_hashes", &relay.node_config.gauge_id()).set(missing_utxo_ids.len() as f64);

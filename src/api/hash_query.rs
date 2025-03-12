@@ -71,6 +71,7 @@ pub async fn hash_query(relay: Relay, hash_input: String, limit: Option<i64>, of
 }
 
 pub async fn get_address_info(relay: &Relay, limit: Option<i64>, offset: Option<i64>, a: &Address) -> Result<AddressInfo, ErrorInfo> {
+    let mut a = a.clone().as_internal();
     let res = relay.ds.transaction_store.query_utxo_address(&a).await?;
     let mut info = AddressInfo::from_utxo_entries(a.clone(), res);
     let limit = limit.unwrap_or(10);

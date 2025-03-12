@@ -177,7 +177,7 @@ pub async fn resolve_input(
     time: i64
 )
                            -> Result<ResolvedInput, ErrorInfo> {
-    metrics::counter!("redgold.transaction.resolve.input").increment(1);
+    metrics::counter!("redgold_transaction_resolve_input").increment(1);
     info!("Resolving input {}", input.json_or());
     let utxo_id = input.utxo_id.safe_get_msg("Missing utxo id")?;
     let u = utxo_id;
