@@ -1,6 +1,7 @@
 use crate::core::internal_message::PeerMessage;
 use crate::core::relay::Relay;
 use redgold_schema::errors::helpers::WithMetrics;
+use redgold_schema::errors::into_error::ToErrorInfo;
 // use crate::genesis::create_test_genesis_transaction;
 use crate::schema::structs::{
     DownloadDataType, DownloadRequest, DownloadResponse, NodeState
@@ -280,14 +281,21 @@ async fn filter_known_utxo_ids(relay: &Relay, utxo_ids: &HashSet<UtxoId>) -> Res
             if relay.ds.utxo.utxo_id_valid(utxo_id).await? {
                 continue;
             }
-            let tx = relay.ds.transaction_store.query_maybe_transaction(&h).await?;
 
             let children = relay.ds.utxo.utxo_children(utxo_id).await?;
-            if children.is_empty() && tx.is_none() {
-                missing_utxo_ids.push(utxo_id.clone());
-            } else {
-                error!("UTXO ID {} has mismatched state with tx {}", utxo_id.format_str(), tx.json_or());
+            if !children.is_empty() {
+                for (child, _) in children {
+                    if let Some((tx, _)) = relay.ds.transaction_store.query_maybe_transaction(&child).await? {
+                        relay.rollback_transaction(&tx, "Rollback majority utxo valid".to_error_info()).await?;
+                    }
+                }
             }
+            missing_utxo_ids.push(utxo_id.clone());
+            // if children.is_empty() && tx.is_none() {
+                // missing_utxo_ids.push(utxo_id.clone());
+            // } else {
+            //     error!("UTXO ID {} has mismatched state with tx {}", utxo_id.format_str(), tx.json_or());
+            // }
         }
     }
     Ok(missing_utxo_ids)
