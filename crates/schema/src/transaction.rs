@@ -20,6 +20,14 @@ impl UtxoId {
             output_index,
         }
     }
+
+    pub fn new_direct(hash: Hash, output_index: i64) -> Self {
+        Self {
+            transaction_hash: Some(hash),
+            output_index,
+        }
+    }
+    
     pub fn format_str(&self) -> String {
         format!("UtxoId: {} output: {}", self.transaction_hash.clone().expect("").hex(), self.output_index)
     }
@@ -104,6 +112,12 @@ pub struct AddressBalance {
 
 impl Transaction {
 
+    pub fn resolved_first_input_address(&self) -> Option<Address> {
+        self.inputs.get(0).and_then(|i| 
+            i.address.as_ref().or(i.output.as_ref().and_then(|o| o.address.as_ref()))
+        ).cloned()
+    }
+
     pub fn combine_multisig_proofs(&mut self, other: &Transaction, address: &Address) -> RgResult<Transaction> {
         let mut updated = self.clone();
         for (idx, input) in updated.inputs.iter_mut().enumerate() {
@@ -144,7 +158,7 @@ impl Transaction {
     }
 
     pub fn is_metadata_or_obs(&self) -> bool {
-        self.outputs.iter().all(|o| o.is_metadata() || o.observation().is_ok())
+        self.outputs.iter().any(|o| o.is_metadata() || o.observation().is_ok())
     }
     pub fn validate_network(&self, network: &NetworkEnvironment) -> RgResult<()> {
         let opts = self.options()?;
@@ -183,18 +197,6 @@ impl Transaction {
 
     pub fn swap_fulfillment(&self) -> Option<&SwapFulfillment> {
         self.outputs.iter().filter_map(|o| o.swap_fulfillment()).next()
-    }
-
-    pub fn swap_fulfillment_amount_and_destination_and_origin(&self) -> Option<(&SwapFulfillment, &CurrencyAmount, &Address, Address)> {
-        self.first_input_address().and_then(|origin|
-            self.outputs.iter().filter_map(|o| {
-                o.swap_fulfillment().and_then(|f| {
-                    o.opt_amount_typed_ref().and_then(|a|
-                        o.address.as_ref().map(|addr| (f, a, addr, origin.clone()))
-                    )
-                })
-            }).next()
-        )
     }
 
     pub fn output_data(&self) -> impl Iterator<Item=&StandardData> {
@@ -433,15 +435,14 @@ impl Transaction {
             })
     }
 
-    // TODO: Fix this, it's wrong
-    pub fn non_remainder_amount_rdg(&self) -> i64 {
-        let inputs = self.input_address_set();
-        self.outputs.iter().filter_map(|o| {
-            o.address.as_ref()
-                .filter(|&a| !inputs.contains(a))
-                .and_then(|_| o.opt_amount())}
-        ).sum::<i64>()
+    pub fn first_input_address(&self) -> Option<&Address> {
+        self.inputs.get(0).and_then(|i| i.explicit_enriched_resolved_address().ok())
     }
+
+    pub fn input_address_set(&self) -> HashSet<&Address> {
+        self.inputs.iter().flat_map(|i| i.explicit_enriched_resolved_address().ok()).collect()
+    }
+
     pub fn non_remainder_amount_rdg_typed(&self) -> CurrencyAmount {
         let inputs = self.input_address_set();
         self.outputs.iter().filter_map(|o| {
@@ -701,8 +702,10 @@ impl Transaction {
         return Ok(UtxoEntry::from_transaction(self, t.clone()));
     }
 
-    pub fn output_utxo_ids(&self) -> impl Iterator<Item = &UtxoId>{
-        self.outputs.iter().flat_map(|o| o.utxo_id.as_ref())
+    pub fn output_utxo_ids(&self) -> impl Iterator<Item = UtxoId> + '_ {
+        let h = self.hash_or();
+        self.outputs.iter().enumerate()
+            .map(move |(i, _)| UtxoId::new( &h, i as i64))
     }
 
     pub fn head_utxo(&self) -> RgResult<UtxoEntry> {
@@ -795,11 +798,6 @@ impl Transaction {
         self.outputs.iter().filter_map(|o| o.address.clone()).collect_vec()
     }
 
-    #[deprecated]
-    pub fn input_addresses(&self) -> Vec<Address> {
-        self.inputs.iter().filter_map(|o| o.address().ok()).collect_vec()
-    }
-
     pub fn input_address_descriptor_address_or_public_key(&self) -> Vec<Address> {
         self.inputs.iter().filter_map(|i| {
             if let Some(d) = i.address_descriptor.as_ref() {
@@ -813,16 +811,6 @@ impl Transaction {
     }
 
     #[deprecated]
-    pub fn input_address_set(&self) -> HashSet<Address> {
-        self.inputs.iter().filter_map(|o| o.address().ok()).collect()
-    }
-
-    #[deprecated]
-    pub fn first_input_address(&self) -> Option<Address> {
-        self.inputs.iter().flat_map(|o| o.address().ok()).next()
-    }
-
-    #[deprecated]
     pub fn first_input_proof_public_key(&self) -> Option<&structs::PublicKey> {
         self.inputs.first()
             .and_then(|o| o.proof.get(0))
@@ -830,7 +818,7 @@ impl Transaction {
     }
 
     pub fn first_output_non_input_or_fee(&self) -> Option<&Output> {
-        let input_addrs = self.input_addresses();
+        let input_addrs = self.input_address_set();
         self.outputs.iter()
             .filter(|o| o.output_type != Some(OutputType::Fee as i32))
             .filter(|o| o.address.as_ref().map(|a| !input_addrs.contains(a)).unwrap_or(true))
@@ -838,7 +826,7 @@ impl Transaction {
     }
 
     pub fn has_input_address_as_output_address(&self) -> bool {
-        let input_addrs = self.input_addresses();
+        let input_addrs = self.input_address_set();
         self.outputs.iter()
             .filter(|o| o.address.as_ref().map(|a| input_addrs.contains(a)).unwrap_or(false))
             .next()

@@ -9,6 +9,7 @@ use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::structs::{Hash, Transaction, UtxoId};
 use redgold_schema::{error_info, RgResult};
+use tracing::info;
 use std::collections::HashSet;
 
 pub struct RecentParityCheck {
@@ -22,6 +23,10 @@ impl RecentParityCheck {
         }
     }
     pub async fn run(&self) -> RgResult<()> {
+        if self.relay.state.not_ready() {
+            info!("RecentParityCheck tick not ready");
+            return Ok(());
+        }
 
         // TODO: The XOR scale version of this function requires peer queries to validate historical
         // since we expect not all within distance.
@@ -71,7 +76,7 @@ impl RecentParityCheck {
                 }
             }
             for utxo_id in tx.output_utxo_ids() {
-                if used_utxo_ids.contains(utxo_id) {
+                if used_utxo_ids.contains(&utxo_id) {
                     return Err(error_info("Utxo Id in output already used in recent transactions"))
                         .with_detail("tx", tx_json)
                         .with_detail("utxo_id", utxo_id.json_or());

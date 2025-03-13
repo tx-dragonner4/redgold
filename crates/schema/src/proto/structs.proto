@@ -148,7 +148,7 @@ message TrustData {
   // Variance associated with the confidence estimate, sigma / stddev
   Weighting hardness = 5;
   // Additional unstructured or otherwise custom label data
-  StandardData data = 6;
+  // StandardData data = 6;
   optional bool allow_model_override = 7;
   RatingType rating_type = 8;
 }
@@ -360,12 +360,6 @@ message CollateralizedLoanInitiation {
 message CollateralizedLoanFulfillment {
   UtxoId initiation = 1;
 }
-message CollateralizedLoanCall {
-
-}
-
-message CollateralizedLoanRepayment {}
-
 
 message CollateralizedLoanRequest {
     CollateralizedLoanInitiation initiation = 1;
@@ -464,7 +458,7 @@ message StakeWithdrawal {
 }
 
 message PortfolioFulfillmentParams {
-
+  optional bool allow_portfolio = 1;
 }
 
 // Pre-claim deposit operation designating native multiparty groups to watch address for native deposits
@@ -684,6 +678,7 @@ message Transaction {
 }
 
 message BlockMetadata {
+  optional int64 time = 1;
 }
 
 // Information about the data type itself, such as time produced and hash representations of it
@@ -967,11 +962,11 @@ message MultipartyAuthenticationRequest {
 }
 
 message HealthRequest {
-
+  optional int64 time = 1;
 }
 
 message GetNodeTransactionRequest {
-
+  optional int64 time = 1;
 }
 
 message GetContractStateMarkerRequest {
@@ -1000,11 +995,11 @@ message RecentTransactionAndObservationRequest {
 }
 
 message GenesisRequest {
-
+  optional int64 limit = 1;
 }
 
 message GetPartiesInfoRequest {
-
+  optional int64 limit = 1;
 }
 
 message BatchTransactionResolveRequest {
@@ -1017,15 +1012,15 @@ message BatchTransactionResolveResponse {
 }
 
 message GetActivePartyKeyRequest {
-
+  optional int64 limit = 1;
 }
 
 message GetSeedsRequest {
-
+  optional int64 limit = 1; 
 }
 
 message KeepAliveRequest {
-
+  optional int64 limit = 1;
 }
 
 enum TransportBackend {
@@ -1214,7 +1209,9 @@ message FaucetResponse {
   SubmitTransactionResponse submit_transaction_response = 1;
 }
 
-message RecentTransactionsRequest {}
+message RecentTransactionsRequest {
+  optional int64 limit = 1;
+}
 message RecentTransactionsResponse {
   repeated Transaction transactions = 1;
 }
@@ -1438,6 +1435,7 @@ enum NodeType {
 
 enum NodeState {
   Ready = 0;
+  ParityCheck = 1;
   Offline = 2;
   Initializing = 3;
   Downloading = 4;
@@ -1532,6 +1530,7 @@ message ExecutionResult {
 }
 
 message StateSelector {
+  optional string query_selector = 1;
   // TODO: query selector
 }
 

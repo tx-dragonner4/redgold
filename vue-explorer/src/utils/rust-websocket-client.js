@@ -109,27 +109,40 @@ class RustWebSocketClient {
    */
   setupCallbacks() {
     if (!window.redgoldWasm) {
+      console.error('Cannot set up callbacks: WASM module not loaded');
       return;
     }
 
-    // Set up onopen callback
-    if (window.redgoldWasm.ws_set_on_open) {
-      window.redgoldWasm.ws_set_on_open(this.handleOpen.bind(this));
-    }
-    
-    // Set up onmessage callback
-    if (window.redgoldWasm.ws_set_on_message) {
-      window.redgoldWasm.ws_set_on_message(this.handleMessage.bind(this));
-    }
-    
-    // Set up onclose callback
-    if (window.redgoldWasm.ws_set_on_close) {
-      window.redgoldWasm.ws_set_on_close(this.handleClose.bind(this));
-    }
-    
-    // Set up onerror callback
-    if (window.redgoldWasm.ws_set_on_error) {
-      window.redgoldWasm.ws_set_on_error(this.handleError.bind(this));
+    try {
+      // Set up onopen callback
+      if (window.redgoldWasm.ws_set_on_open) {
+        window.redgoldWasm.ws_set_on_open(this.handleOpen.bind(this));
+      } else {
+        console.error('Cannot set onopen callback: ws_set_on_open function not available');
+      }
+      
+      // Set up onmessage callback
+      if (window.redgoldWasm.ws_set_on_message) {
+        window.redgoldWasm.ws_set_on_message(this.handleMessage.bind(this));
+      } else {
+        console.error('Cannot set onmessage callback: ws_set_on_message function not available');
+      }
+      
+      // Set up onclose callback
+      if (window.redgoldWasm.ws_set_on_close) {
+        window.redgoldWasm.ws_set_on_close(this.handleClose.bind(this));
+      } else {
+        console.error('Cannot set onclose callback: ws_set_on_close function not available');
+      }
+      
+      // Set up onerror callback
+      if (window.redgoldWasm.ws_set_on_error) {
+        window.redgoldWasm.ws_set_on_error(this.handleError.bind(this));
+      } else {
+        console.error('Cannot set onerror callback: ws_set_on_error function not available');
+      }
+    } catch (error) {
+      console.error('Error setting up WebSocket callbacks:', error);
     }
   }
 
@@ -170,14 +183,34 @@ class RustWebSocketClient {
       store.commit('setWebSocketConnected', true);
     }
     
-    // Send subscribe message if there's a pending one or by default
-    if (this.pendingSubscribe) {
-      console.log('Sending pending subscribe message after connection established');
-      this.sendSubscribeMessage();
-      this.pendingSubscribe = false;
-    } else {
-      this.sendSubscribeMessage();
-    }
+    // Add a delay to ensure the WebSocket is fully ready before sending any messages
+    setTimeout(() => {
+      // Send subscribe message if there's a pending one
+      if (this.pendingSubscribe) {
+        console.log('Sending pending subscribe message after connection established');
+        this.sendSubscribeMessage();
+        this.pendingSubscribe = false;
+      }
+      
+      // Check if wallet is initialized and connected
+      if (store && store.getters.isWalletInitialized) {
+        console.log('Wallet is initialized, checking if we need to send subscribe message');
+        // If wallet is connected or config has saved addresses, send subscribe message
+        const configData = store.getters.getConfigData;
+        const walletAddress = store.getters.getWalletAddress;
+        
+        if (walletAddress || (configData && configData.local && configData.local.saved_addresses && configData.local.saved_addresses.length > 0)) {
+          console.log('Wallet address or saved addresses available, sending subscribe message');
+          this.sendSubscribeMessage();
+        } else {
+          console.log('No wallet address or saved addresses available, skipping subscribe message');
+        }
+      } else {
+        console.log('Wallet not initialized yet, will send subscribe message when wallet is initialized');
+        // Set flag to check again when wallet is initialized
+        this.pendingSubscribe = true;
+      }
+    }, 500); // 500ms delay to ensure WebSocket is fully established
   }
   
   /**
@@ -186,34 +219,62 @@ class RustWebSocketClient {
   sendSubscribeMessage() {
     if (!window.redgoldWasm || !window.redgoldWasm.ws_send) {
       console.warn('Cannot send subscribe message: WASM module or ws_send function not available');
+      this.pendingSubscribe = true; // Set flag to send message when WASM is available
       return;
     }
     
+    // Check if WebSocket is connected before attempting to send
     if (!window.redgoldWasm.ws_is_connected || !window.redgoldWasm.ws_is_connected()) {
       console.warn('Cannot send subscribe message: WebSocket is not connected');
       this.pendingSubscribe = true; // Set flag to send message when connected
+      
+      // Retry after a delay to ensure connection is fully established
+      setTimeout(() => {
+        if (window.redgoldWasm.ws_is_connected && window.redgoldWasm.ws_is_connected()) {
+          console.log('WebSocket now connected, retrying subscribe message');
+          this.sendSubscribeMessage();
+          this.pendingSubscribe = false;
+        } else {
+          console.warn('WebSocket still not connected after delay');
+        }
+      }, 1000); // 1 second delay
+      
       return;
     }
     
     try {
       // Get config data from store
       const configData = store.getters.getConfigData;
+      
+      // Serialize configData to JSON
       const configDataStr = JSON.stringify(configData || {});
       
       // Get wallet address from store
       const walletAddress = store.getters.getWalletAddress;
-      const walletAddresses = walletAddress ? [walletAddress] : [];
       
       // Create subscribe message using WASM function
-      if (window.redgoldWasm.get_subscribe_message) {
-        // Pass JsValue parameters
-        const subscribeMessage = window.redgoldWasm.get_subscribe_message(configDataStr, walletAddresses);
+      if (window.redgoldWasm.create_and_send_subscribe_message) {
+        // Pass only the raw serialized config and wallet address to Rust
+        // Let Rust handle parsing the config and constructing the Subscribe message
+        window.redgoldWasm.create_and_send_subscribe_message(
+          configDataStr,
+          walletAddress || ""
+        );
         
-        console.log('Sending subscribe message to WebSocket server');
-        // Pass message as JsValue
-        window.redgoldWasm.ws_send(subscribeMessage);
+        console.log('Sending subscribe message to WebSocket server with config data and wallet address');
       } else {
-        console.warn('get_subscribe_message function not available');
+        console.warn('create_subscribe_message_from_config function not available');
+        
+        // Fallback to sending a basic JSON message if the WASM function is not available
+        const fallbackMessage = JSON.stringify({
+          subscribe: {
+            is_ui: true,
+            addresses: walletAddress ? [{ address: walletAddress }] : []
+          }
+        });
+        
+        console.log('Sending fallback subscribe message to WebSocket server');
+        window.redgoldWasm.ws_send(fallbackMessage);
       }
     } catch (error) {
       console.error('Error sending subscribe message:', error);
@@ -229,6 +290,7 @@ class RustWebSocketClient {
     
     if (!window.redgoldWasm) {
       console.error('Cannot update WebSocket: WASM module not loaded');
+      this.pendingSubscribe = true; // Set flag to send message when WASM is available
       return false;
     }
     
@@ -236,13 +298,22 @@ class RustWebSocketClient {
     const isConnected = this.isWebSocketConnected();
     
     if (isConnected) {
-      // If connected, send subscribe message immediately
-      console.log('WebSocket is connected, sending subscribe message immediately');
-      this.sendSubscribeMessage();
+      // If connected, add a small delay before sending subscribe message
+      // to ensure the connection is fully established
+      console.log('WebSocket is connected, sending subscribe message with delay');
+      setTimeout(() => {
+        this.sendSubscribeMessage();
+      }, 500);
     } else {
       // If not connected, set flag to send message when connected
       console.log('WebSocket is not connected, will send subscribe message when connected');
       this.pendingSubscribe = true;
+      
+      // Try to connect if not already connected
+      if (!this.isConnected) {
+        console.log('Attempting to connect WebSocket...');
+        this.connect();
+      }
     }
     
     return true;
@@ -256,7 +327,7 @@ class RustWebSocketClient {
     try {
       // Parse the JSON data
       const data = JSON.parse(jsonData);
-      console.log('Received processed WebSocket message:', data);
+      // console.log('Received processed WebSocket message:', data);
       
       // Update WebSocketState if available
       if (this.wsState) {
@@ -269,11 +340,61 @@ class RustWebSocketClient {
       }
       
       // Process the message data
-      // This is where you would handle different message types
-      // and update the store accordingly
+      this.processMessageData(data);
       
     } catch (error) {
       console.error('Error handling WebSocket message:', error);
+    }
+  }
+  
+  /**
+   * Process the message data and update the store accordingly
+   * @param {Object} data - The parsed message data
+   */
+  processMessageData(data) {
+    if (!data || !store) {
+      return;
+    }
+    
+    try {
+      // Check if the message contains address info
+      if (data.addressInfo && Array.isArray(data.addressInfo)) {
+        this.processAddressInfo(data.addressInfo);
+      }
+      
+      // Handle other message types as needed
+      
+    } catch (error) {
+      console.error('Error processing message data:', error);
+    }
+  }
+  
+  /**
+   * Process address info from the message and update wallet balance
+   * @param {Array} addressInfoArray - Array of address info objects
+   */
+  processAddressInfo(addressInfoArray) {
+    if (!addressInfoArray || !Array.isArray(addressInfoArray) || !store) {
+      return;
+    }
+    
+    try {
+      let totalBalance = 0;
+      
+      // Calculate total Redgold balance across all addresses
+      for (const addressInfo of addressInfoArray) {
+        if (addressInfo && typeof addressInfo.balance === 'number') {
+          totalBalance += addressInfo.balance;
+        }
+      }
+      
+      console.log('Total Redgold wallet balance:', totalBalance);
+      
+      // Update the wallet balance in the store
+      store.commit('setWalletBalance', totalBalance);
+      
+    } catch (error) {
+      console.error('Error processing address info:', error);
     }
   }
 

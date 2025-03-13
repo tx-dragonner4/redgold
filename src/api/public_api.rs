@@ -4,6 +4,7 @@ use std::future::Future;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
+use utoipa::{OpenApi, ToSchema};
 
 use itertools::Itertools;
 use metrics::counter;
@@ -55,6 +56,18 @@ use redgold_schema::helpers::easy_json::json;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::proto_serde::{ProtoHashable, ProtoSerde};
 use redgold_schema::util::lang_util::{AnyPrinter, SameResult};
+
+/// API Documentation for Redgold
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        hello_handler
+    ),
+    tags(
+        (name = "Redgold API", description = "Redgold Node API Endpoints")
+    )
+)]
+struct ApiDoc;
 
 async fn process_request(request: PublicRequest, relay: Relay) -> Json {
     let response = process_request_inner(request, relay).await.map_err(|e| {
@@ -171,14 +184,25 @@ pub async fn handle_proto_post(reqb: Bytes, _address: Option<SocketAddr>, relay:
     relay.receive_request_send_internal(request, None).await
 }
 
+/// Simple hello world endpoint for testing connectivity
+#[utoipa::path(
+    get,
+    path = "/hello",
+    responses(
+        (status = 200, description = "Hello response", content_type = "text/plain")
+    ),
+    tag = "Redgold API"
+)]
+async fn hello_handler() -> Result<&'static str, warp::Rejection> {
+    Ok("hello")
+}
+
 pub async fn run_server(relay: Relay) -> Result<(), ErrorInfo>{
     let relay2 = relay.clone();
 
     let hello = warp::get()
-        .and(warp::path("hello")).and_then(|| async move {
-        let res: Result<&str, warp::reject::Rejection> = Ok("hello");
-        res
-    });
+        .and(warp::path("hello"))
+        .and_then(hello_handler);
 
     let home = warp::get()
         .and_then(|| async move {
@@ -368,6 +392,12 @@ pub async fn run_server(relay: Relay) -> Result<(), ErrorInfo>{
 
     let relay_arc = Arc::new(relay2.clone());
 
+    // Add OpenAPI documentation route
+    let api_doc = warp::path("api-docs")
+        .and(warp::get())
+        .and(warp::path::end())
+        .map(|| warp::reply::json(&ApiDoc::openapi()));
+
     let routes = hello
         .or(trust)
         .or(peer_tx)
@@ -386,6 +416,7 @@ pub async fn run_server(relay: Relay) -> Result<(), ErrorInfo>{
         // .or(explorer_recent)
         .or(explorer::server::explorer_specific_routes(relay2.clone()))
         .or(v1_api_routes(relay_arc))
+        .or(api_doc)
         .or(home);
 
     // Create a warp Service using the filter

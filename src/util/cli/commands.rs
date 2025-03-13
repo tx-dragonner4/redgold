@@ -1,5 +1,6 @@
 use flume::Sender;
 use itertools::Itertools;
+use redgold_schema::util::times::current_time_millis;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -20,8 +21,8 @@ use crate::util::argon_kdf::argon2d_hash;
 use crate::util::metadata::read_metadata_json;
 use redgold_common::flume_send_help::{Channel, RecvAsyncErrorInfo};
 use redgold_common_no_wasm::cmd::run_cmd;
-use redgold_common_no_wasm::output_handlers;
-use redgold_common_no_wasm::ssh_like::ToSSHDeploy;
+use redgold_common_no_wasm::output_handlers::{self, log_handler};
+use redgold_common_no_wasm::ssh_like::{ToSSHDeploy, SSHOrCommandLike};
 use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
 use redgold_data::data_store::DataStore;
 use redgold_keys::address_support::AddressSupport;
@@ -32,7 +33,7 @@ use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::word_pass_support::{NodeConfigKeyPair, WordsPassNodeConfig};
 use redgold_keys::KeyPair;
 use redgold_schema::conf::node_config::NodeConfig;
-use redgold_schema::conf::rg_args::{AddServer, BalanceCli, ColdWordMixer, DebugCommand, Deploy, FaucetCli, NostrKey, QueryCli, RgDebugCommand, TestTransactionCli, WalletAddress, WalletSend};
+use redgold_schema::conf::rg_args::{AddServer, BalanceCli, ColdWordMixer, DebugCommand, Deploy, FaucetCli, NostrKey, QueryCli, RgDebugCommand, ReplicateDataStore, TestTransactionCli, WalletAddress, WalletSend};
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::easy_json::{json, json_from, json_pretty};
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
@@ -332,7 +333,6 @@ use redgold_cli::config_ext::{get_input, NodeConfigExt};
 use redgold_common::external_resources::ExternalNetworkResources;
 use redgold_schema::util::lang_util;
 use crate::integrations::external_network_resources::ExternalNetworkResourcesImpl;
-use crate::util::current_time_millis;
 
 //
 // pub async fn get_input_rpass(prompt: impl Into<String>, is_password: bool) -> RgResult<Option<String>> {
@@ -622,7 +622,9 @@ pub async fn debug_commands(p0: &DebugCommand, nc: &Box<NodeConfig>) -> RgResult
             RgDebugCommand::NostrKey(n) => {
                 cli_nostr_kp(n.clone(), nc).await
             }
-
+            RgDebugCommand::ReplicateDataStore(r) => {
+                replicate_data_store(r, nc).await
+            }
             _ => {
                 Ok(())
             }
@@ -630,6 +632,106 @@ pub async fn debug_commands(p0: &DebugCommand, nc: &Box<NodeConfig>) -> RgResult
     } else {
         Ok(())
     }
+}
+
+async fn replicate_data_store(r: &ReplicateDataStore, nc: &Box<NodeConfig>) -> RgResult<()> {
+    
+    use redgold_schema::structs::NetworkEnvironment;
+    use std::fs;
+    use redgold_schema::util::times::ToTimeString;
+
+    let network = nc.network;
+    let network_str = network.to_std_string();
+    // Create the base replica directory
+    let home_dir = dirs::home_dir().expect("Could not find home directory");
+    let time = current_time_millis();
+    let time_code = time.to_time_string_shorter_underscores();
+    let replica_base = home_dir.join(".rg").join("replica").join(time_code);
+    fs::create_dir_all(&replica_base).error_info("Failed to create replica directory")?;
+    
+    info!("Replicating data_store files to {}", replica_base.display());
+    
+    // Get the list of servers
+    let servers = nc.servers_old();
+    
+    // Filter servers by index if specified
+    let filtered_servers = if let Some(server_index) = r.server_index {
+        servers.iter()
+            .filter(|s| s.index == server_index as i64)
+            .cloned()
+            .collect::<Vec<_>>()
+    } else {
+        servers
+    };
+    
+    if filtered_servers.is_empty() {
+        return Err(error_info("No servers found matching the criteria"));
+    }
+    
+    // Determine which network environments to replicate
+    let environments = if network == NetworkEnvironment::All {
+        vec![
+            NetworkEnvironment::Dev,
+            NetworkEnvironment::Test,
+            NetworkEnvironment::Main,
+            NetworkEnvironment::Staging
+        ]
+    } else {
+        vec![network]
+    };
+
+    let (_, output_handler) = log_handler();
+    
+    // Process each server
+    for (i, server) in filtered_servers.iter().enumerate() {
+        let server_dir = replica_base.join(format!("server_{}", server.index));
+        fs::create_dir_all(&server_dir).error_info("Failed to create server directory")?;
+        
+        info!("Processing server {} ({}/{})", server.host, i + 1, filtered_servers.len());
+        
+        let mut deploy = server.to_ssh(output_handler.clone());
+        
+        // Process each environment for this server
+        for env in &environments {
+            let env_str = env.to_std_string();
+            let env_dir = server_dir.join(&env_str);
+            fs::create_dir_all(&env_dir).error_info("Failed to create environment directory")?;
+            
+            info!("Replicating {} environment", env_str);
+            
+            // Download files directly from their source location using scp
+            // The scp method takes (local_file, remote_file, to_dest, output_handler)
+            // When to_dest is false, it means we're downloading from remote to local
+            // Download the main database file
+            SSHOrCommandLike::scp(
+                &deploy.ssh,
+                env_dir.join("data_store.sqlite").to_str().unwrap(),
+                &format!("~/.rg/{}/data_store.sqlite", env_str),
+                false, // false means download from remote to local
+                output_handler.clone()
+            ).await?;
+            
+            // Try to download WAL and SHM files if they exist (ignore errors)
+            let _ = SSHOrCommandLike::scp(
+                &deploy.ssh,
+                env_dir.join("data_store.sqlite-wal").to_str().unwrap(),
+                &format!("~/.rg/{}/data_store.sqlite-wal", env_str),
+                false, // false means download from remote to local
+                output_handler.clone()
+            ).await;
+            
+            let _ = SSHOrCommandLike::scp(
+                &deploy.ssh,
+                env_dir.join("data_store.sqlite-shm").to_str().unwrap(),
+                &format!("~/.rg/{}/data_store.sqlite-shm", env_str),
+                false, // false means download from remote to local
+                output_handler.clone()
+            ).await;
+        }
+    }
+    
+    info!("Data store replication complete. Files stored in: {}", replica_base.display());
+    Ok(())
 }
 
 

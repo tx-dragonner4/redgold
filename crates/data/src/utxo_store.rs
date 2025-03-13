@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::schema::SafeOption;
 use crate::DataStoreContext;
 use itertools::Itertools;
@@ -98,6 +100,20 @@ impl UtxoStore {
         Ok(())
     }
 
+    pub async fn delete_transaction_edge(&self, parent_hash: &Hash, child_hash: &Hash) -> RgResult<()> {
+        info!("Deleting utxo child entry for child transaction hash: {}", child_hash.hex());
+        let bytes = child_hash.vec();
+        let parent_bytes = parent_hash.vec();
+        DataStoreContext::map_err_sqlx(sqlx::query!(
+            r#"DELETE FROM transaction_edge WHERE transaction_hash = ?1 AND child_transaction_hash = ?2"#,
+            parent_bytes,
+            bytes
+        )
+            .execute(&mut *self.ctx.pool().await?)
+            .await)?;
+        Ok(())
+    }
+
     pub async fn utxo_children_pool_opt(
         &self,
         utxo_id: &UtxoId,
@@ -128,6 +144,35 @@ impl UtxoStore {
             .into_iter()
             .map(|o| Hash::new_from_proto(o.child_transaction_hash.clone()).map(|h| (h, o.child_input_index)))
             .collect()
+    }
+
+    pub async fn select_all_edges(
+        &self,
+        tx_opt: Option<&mut sqlx::Transaction<'_, Sqlite>>
+    ) -> RgResult<HashSet<(Hash, Hash)>> {
+        let rows = sqlx::query!(
+            r#"SELECT transaction_hash, child_transaction_hash FROM transaction_edge"#
+        );
+
+        // Decide whether to use the provided transaction or create a new pool.
+        let fetched_rows = DataStoreContext::map_err_sqlx(match tx_opt {
+            Some(tx) => {
+                // If a transaction is provided, use it directly.
+                rows.fetch_all(&mut **tx).await
+            }
+            None => {
+                let mut pool = self.ctx.pool().await?; // Assuming pool() returns a Result<Pool, Error>
+                rows.fetch_all(&mut *pool).await
+            }
+        })?;
+
+        let mut res = HashSet::new();
+        for row in fetched_rows {
+            let tx_hash = Hash::new_from_proto(row.transaction_hash.clone())?;
+            let child_hash = Hash::new_from_proto(row.child_transaction_hash.clone())?;
+            res.insert((tx_hash, child_hash));
+        }
+        Ok(res)
     }
 
 

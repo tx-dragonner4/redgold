@@ -36,7 +36,8 @@ impl TransactionStore {
         let mut addr_incoming = HashSet::new();
         let mut addr_outgoing = HashSet::new();
         for i in &tx.inputs {
-            addr_outgoing.insert(i.address()?);
+            // TODO: May need to change this to all explicit addresses not just the resolved.
+            addr_outgoing.insert(i.explicit_enriched_resolved_address()?);
         }
         for i in &tx.outputs {
             addr_incoming.insert(i.address.safe_get_msg("No address on output for insert_address_transaction")?.clone());

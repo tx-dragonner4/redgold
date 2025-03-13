@@ -49,6 +49,7 @@ members = [
     "crates/safe-bindings",
     "crates/thorchain",
     "crates/cli",
+    "crates/sanity",
 ]
 exclude = ["examples/experiments/rust_wasm", "ai", "ai-py"]
 
@@ -66,6 +67,7 @@ description = "Crypto portfolio/ETF contract network"
 
 [workspace.dependencies]
 redgold-schema = { path = "crates/schema", version = "0.1.48" }
+redgold-sanity = { path = "crates/sanity", version = "0.1.48" }
 redgold-data = { path = "crates/data", version = "0.1.48" }
 redgold-keys = { path = "crates/keys", version = "0.1.48" }
 redgold-executor = { path = "crates/executor", version = "0.1.48" }
@@ -84,6 +86,8 @@ redgold-ops = { path = "crates/ops" , version = "0.1.48" }
 redgold-safe-bindings = { path = "crates/safe-bindings" , version = "0.1.48" }
 redgold-thorchain = { path = "crates/thorchain" , version = "0.1.48" }
 redgold-cli = { path = "crates/cli" , version = "0.1.48" }
+utoipa = { version = "4.1.0", features = ["axum_extras", "yaml"] }
+utoipa-swagger-ui = "5.0.0"
 
 # Serialization
 serde = { version = "1.0.130", features = ["default", "derive"] }
@@ -153,7 +157,10 @@ redgold-gui = {workspace = true}
 redgold-common = {workspace = true}
 redgold-common-no-wasm = {workspace = true}
 redgold-ops = {workspace = true}
+redgold-sanity = {workspace = true}
 redgold-rpc-integ = {workspace = true}
+utoipa = { workspace = true }
+utoipa-swagger-ui = { workspace = true }
 
 reqwest = {workspace = true}
 arc-swap = {workspace = true}

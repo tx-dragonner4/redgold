@@ -21,6 +21,7 @@ pub mod utxo_store;
 pub mod parquet_export;
 pub mod parquet_min_index;
 pub mod parquet_full_index;
+pub mod arrow_parquet;
 pub mod transaction_insert;
 pub mod address_transaction;
 pub mod transaction_observability;

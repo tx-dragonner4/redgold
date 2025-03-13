@@ -51,7 +51,8 @@ pub struct SavedAddress {
     pub address: String,
     pub contact: Option<String>,
     pub related_keysource: Option<String>,
-    pub source: Option<String>
+    pub source: Option<String>,
+    pub self_owned: Option<bool>
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, Eq, PartialEq)]

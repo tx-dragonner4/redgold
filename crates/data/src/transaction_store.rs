@@ -48,6 +48,20 @@ impl TransactionStore {
             .await)?.into_iter().map(|row| Hash::new_from_proto(row.hash)).collect()
     }
 
+    pub async fn accepted_time_tx(
+        &self,
+        start: i64,
+        end: i64
+    ) -> RgResult<Vec<Transaction>> {
+        DataStoreContext::map_err_sqlx(sqlx::query!(
+            r#"SELECT transaction_proto FROM transactions WHERE time >= ?1 AND time < ?2 ORDER BY time ASC"#,
+            start,
+            end
+        )
+            .fetch_all(&mut *self.ctx.pool().await?)
+            .await)?.into_iter().map(|row| Transaction::proto_deserialize(row.transaction_proto)).collect()
+    }
+
     pub async fn query_time_transaction_accepted_ordered(
         &self,
         start: i64,

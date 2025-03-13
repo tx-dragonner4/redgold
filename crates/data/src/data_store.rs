@@ -216,7 +216,7 @@ impl DataStore {
 
         insert_result?;
 
-        if rejection_reason.is_none() {
+        if rejection_reason.is_none() && update_utxo {
             for utxo_id in tx.input_utxo_ids() {
                 self.utxo.delete_utxo(utxo_id, Some(sqlite_tx)).await?;
                 if self.utxo.utxo_id_valid_opt(utxo_id, Some(sqlite_tx)).await? {
@@ -268,7 +268,7 @@ impl DataStore {
             if let Some(utxo) = &input.utxo_id {
                 self.insert_transaction_edge(
                     utxo,
-                    &input.address()?,
+                    &input.explicit_enriched_resolved_address()?.clone(),
                     hash,
                     i as i64,
                     time,
@@ -289,6 +289,32 @@ impl DataStore {
         Ok(())
     }
 
+
+    pub async fn insert_transaction_edge_single_rollback_mode(
+        &self,
+        utxo_id: &UtxoId,
+        address: &Address,
+        child_transaction_hash: &Hash,
+        child_input_index: i64,
+        time: i64,  
+    ) -> Result<(), ErrorInfo> {
+        let mut pool = self.ctx.pool().await?;
+        let mut sqlite_tx = DataStoreContext::map_err_sqlx(pool.begin().await)?;
+        let result = self.insert_transaction_edge(utxo_id, address, child_transaction_hash, child_input_index, time, &mut sqlite_tx).await;
+        let final_result = match result {
+            Ok(_) => {
+                sqlite_tx.commit().await.error_info("Sqlite commit failure")?;
+                Ok(())
+            }
+            Err(e) => {
+                match sqlite_tx.rollback().await.error_info("Rollback failure").with_detail("original_error", e.json_or()) {
+                    Ok(_) => { Err(e)}
+                    Err(e) => {Err(e)}  
+                }
+            }
+        };
+        final_result
+    }
 
     pub async fn insert_transaction_edge(
         &self,

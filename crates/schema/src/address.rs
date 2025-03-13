@@ -285,8 +285,28 @@ impl Address {
         Self::new_raw(from_hex(hex.into())?).validated()
     }
 
+    pub fn from_hex(hex: impl AsRef<str>) -> RgResult<Address> {
+        Self::raw_from_hex(hex.as_ref().to_string())
+    }
+
     pub fn currency_or(&self) -> SupportedCurrency {
         self.currency()
+    }
+
+    pub fn parse_address(&self, address: impl Into<String>) -> RgResult<Address> {
+        let address_str = address.into();
+        
+        // Try to parse as hex with validation
+        if let Ok(a) = Address::from_hex(&address_str).and_then(|a| a.validated()) {
+            return Ok(a);
+        }
+        
+        // Finally try to parse as raw hex
+        if let Ok(a) = Address::raw_from_hex(address_str.clone()) {
+            return Ok(a);
+        }
+        
+        Err(error_info(format!("Unable to parse address: {}", address_str)))
     }
 }
 

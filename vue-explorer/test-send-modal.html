@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SendModal Test</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #121212;
+      color: #fff;
+      padding: 20px;
+    }
+    .test-controls {
+      margin-bottom: 20px;
+      padding: 15px;
+      background-color: #1e1e1e;
+      border-radius: 8px;
+    }
+    .btn-gold {
+      background-color: #b8860b;
+      border-color: #b8860b;
+      color: white;
+    }
+    .btn-gold:hover {
+      background-color: #a67c0a;
+      border-color: #a67c0a;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="test-controls">
+      <h2>SendModal Test Page</h2>
+      <p>This page allows you to test the SendModal component UI without needing to connect a wallet.</p>
+      <button id="showModalBtn" class="btn btn-gold">Show Send Modal</button>
+    </div>
+    
+    <!-- The modal will be injected here -->
+    <div id="modal-container"></div>
+  </div>
+
+  <script>
+    // Simple function to show the modal
+    document.getElementById('showModalBtn').addEventListener('click', function() {
+      // Create a div to hold the modal
+      const modalDiv = document.createElement('div');
+      modalDiv.className = 'send-modal';
+      modalDiv.style.position = 'fixed';
+      modalDiv.style.top = '0';
+      modalDiv.style.left = '0';
+      modalDiv.style.width = '100%';
+      modalDiv.style.height = '100%';
+      modalDiv.style.display = 'flex';
+      modalDiv.style.alignItems = 'center';
+      modalDiv.style.justifyContent = 'center';
+      modalDiv.style.zIndex = '100000';
+      
+      // Create the backdrop
+      const backdropDiv = document.createElement('div');
+      backdropDiv.className = 'modal-backdrop';
+      backdropDiv.style.position = 'fixed';
+      backdropDiv.style.top = '0';
+      backdropDiv.style.left = '0';
+      backdropDiv.style.width = '100%';
+      backdropDiv.style.height = '100%';
+      backdropDiv.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
+      backdropDiv.style.zIndex = '100000';
+      
+      // Create the modal content
+      const contentDiv = document.createElement('div');
+      contentDiv.className = 'modal-content';
+      contentDiv.style.position = 'relative';
+      contentDiv.style.width = '100%';
+      contentDiv.style.maxWidth = '650px';
+      contentDiv.style.backgroundColor = '#1e1e1e';
+      contentDiv.style.color = '#fff';
+      contentDiv.style.borderRadius = '0.5rem';
+      contentDiv.style.boxShadow = '0 0.5rem 1rem rgba(0, 0, 0, 0.5)';
+      contentDiv.style.zIndex = '100001';
+      
+      // Add the header
+      const headerDiv = document.createElement('div');
+      headerDiv.className = 'modal-header py-2';
+      headerDiv.style.display = 'flex';
+      headerDiv.style.alignItems = 'center';
+      headerDiv.style.justifyContent = 'space-between';
+      headerDiv.style.padding = '0.5rem 1rem';
+      headerDiv.style.borderBottom = '1px solid #333';
+      
+      const headerContent = document.createElement('div');
+      headerContent.className = 'd-flex align-items-center w-100';
+      
+      const title = document.createElement('h4');
+      title.className = 'modal-title mb-0 me-4';
+      title.textContent = 'Send';
+      
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'btn-close';
+      closeBtn.setAttribute('aria-label', 'Close');
+      closeBtn.addEventListener('click', function() {
+        document.getElementById('modal-container').innerHTML = '';
+      });
+      
+      headerContent.appendChild(title);
+      headerDiv.appendChild(headerContent);
+      headerDiv.appendChild(closeBtn);
+      
+      // Add the body
+      const bodyDiv = document.createElement('div');
+      bodyDiv.className = 'modal-body';
+      bodyDiv.style.padding = '1rem';
+      
+      // Create the form content
+      bodyDiv.innerHTML = `
+        <div class="transaction-form">
+          <!-- Destination -->
+          <div class="form-group mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="form-label field-label">Destination</label>
+              <div class="address-mode-toggle">
+                <button 
+                  class="toggle-btn active" 
+                  onclick="document.getElementById('rawAddressInput').style.display = 'block'; document.getElementById('savedAddressDropdown').style.display = 'none'; this.classList.add('active'); this.nextElementSibling.classList.remove('active');"
+                >
+                  Raw
+                </button>
+                <button 
+                  class="toggle-btn" 
+                  onclick="document.getElementById('rawAddressInput').style.display = 'none'; document.getElementById('savedAddressDropdown').style.display = 'block'; this.classList.add('active'); this.previousElementSibling.classList.remove('active');"
+                >
+                  Saved
+                </button>
+              </div>
+            </div>
+            
+            <!-- Raw Address Input -->
+            <div id="rawAddressInput">
+              <div class="input-group mb-2">
+                <input 
+                  type="text" 
+                  class="form-control" 
+                  placeholder="Enter address here"
+                />
+              </div>
+              
+              <!-- Save Address Button -->
+              <button 
+                class="btn btn-outline-secondary btn-sm mt-2 mb-2" 
+                onclick="document.getElementById('addressNameInput').style.display = document.getElementById('addressNameInput').style.display === 'none' ? 'block' : 'none';"
+              >
+                Save to new address
+              </button>
+              
+              <!-- Address Name Input (if saving) -->
+              <div class="mb-2" id="addressNameInput" style="display: none;">
+                <input 
+                  type="text" 
+                  class="form-control" 
+                  placeholder="Enter a name for this address"
+                />
+              </div>
+            </div>
+            
+            <!-- Saved Addresses Dropdown -->
+            <div id="savedAddressDropdown" style="display: none;">
+              <select class="form-select">
+                <option value="" disabled selected>Select a saved address</option>
+                <option value="1">My Wallet - rdg1qyqszq...</option>
+                <option value="2">Exchange - rdg1qyqszq...</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- Currency Denomination Toggle -->
+          <div class="form-group mb-3">
+            <label class="form-label field-label">Denomination</label>
+            <div class="btn-group w-100">
+              <button class="btn btn-outline-primary">USD</button>
+              <button class="btn btn-primary">RDG</button>
+            </div>
+          </div>
+          
+          <!-- Amount Input -->
+          <div class="form-group mb-3">
+            <label class="form-label field-label">Amount</label>
+            <div class="input-group">
+              <input 
+                type="number" 
+                class="form-control" 
+                placeholder="0.00"
+                step="0.01"
+                min="0"
+              />
+              <span class="input-group-text">RDG</span>
+            </div>
+            <small class="form-text text-muted">
+              ≈ $0.00 USD
+            </small>
+          </div>
+
+          <!-- Transaction Fee -->
+          <div class="form-group mb-3">
+            <label class="form-label field-label">Transaction Fee</label>
+            <div class="fee-options mb-2">
+              <button class="btn btn-sm me-2 btn-outline-primary">Low (0.001 RDG)</button>
+              <button class="btn btn-sm me-2 btn-primary">Medium (0.005 RDG)</button>
+              <button class="btn btn-sm me-2 btn-outline-primary">High (0.01 RDG)</button>
+              <button class="btn btn-sm btn-outline-primary">Custom</button>
+            </div>
+            
+            <small class="form-text text-muted">
+              Estimated confirmation time: 5-10 minutes
+            </small>
+          </div>
+          
+          <!-- Balance Information -->
+          <div class="balance-info alert alert-info mb-3">
+            <div class="d-flex justify-content-between">
+              <span>Available Balance:</span>
+              <span>100.000000 RDG</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span>Amount + Fee:</span>
+              <span>0.005000 RDG</span>
+            </div>
+            <div class="d-flex justify-content-between fw-bold">
+              <span>Remaining Balance:</span>
+              <span>99.995000 RDG</span>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      // Add the footer
+      const footerDiv = document.createElement('div');
+      footerDiv.className = 'modal-footer';
+      footerDiv.style.padding = '1rem';
+      footerDiv.style.borderTop = '1px solid #333';
+      footerDiv.style.display = 'flex';
+      footerDiv.style.justifyContent = 'flex-end';
+      
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn btn-secondary me-2';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', function() {
+        document.getElementById('modal-container').innerHTML = '';
+      });
+      
+      const continueBtn = document.createElement('button');
+      continueBtn.type = 'button';
+      continueBtn.className = 'btn btn-primary';
+      continueBtn.textContent = 'Continue';
+      
+      footerDiv.appendChild(cancelBtn);
+      footerDiv.appendChild(continueBtn);
+      
+      // Assemble the modal
+      contentDiv.appendChild(headerDiv);
+      contentDiv.appendChild(bodyDiv);
+      contentDiv.appendChild(footerDiv);
+      
+      modalDiv.appendChild(backdropDiv);
+      modalDiv.appendChild(contentDiv);
+      
+      // Add the modal to the page
+      document.getElementById('modal-container').appendChild(modalDiv);
+      
+      // Add styles for our custom elements
+      const style = document.createElement('style');
+      style.textContent = `
+        .field-label {
+          font-size: 0.85rem;
+          color: #e0e0e0;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+          font-weight: 700;
+          margin-bottom: 8px;
+        }
+        
+        .address-mode-toggle {
+          display: flex;
+          border-radius: 4px;
+          overflow: hidden;
+          border: 1px solid #333;
+        }
+        
+        .toggle-btn {
+          padding: 4px 12px;
+          background-color: #2a2a2a;
+          border: none;
+          color: #999;
+          cursor: pointer;
+          transition: all 0.2s ease;
+        }
+        
+        .toggle-btn.active {
+          background-color: #b8860b;
+          color: #fff;
+        }
+        
+        .toggle-btn:first-child {
+          border-right: 1px solid #333;
+        }
+        
+        .form-control {
+          background-color: #121212;
+          border-color: #333;
+          color: #fff;
+        }
+        
+        .form-control:focus {
+          background-color: #1a1a1a;
+          color: #fff;
+          border-color: #b8860b;
+          box-shadow: 0 0 0 0.25rem rgba(184, 134, 11, 0.25);
+        }
+        
+        .form-control::placeholder {
+          color: #999999;
+          opacity: 1;
+        }
+        
+        .input-group-text {
+          background-color: #2a2a2a;
+          border-color: #333;
+          color: #fff;
+        }
+        
+        .btn-primary {
+          background-color: #b8860b !important;
+          border-color: #b8860b !important;
+        }
+        
+        .btn-outline-primary {
+          color: #b8860b !important;
+          border-color: #b8860b !important;
+        }
+        
+        .btn-outline-primary:hover {
+          background-color: rgba(184, 134, 11, 0.1) !important;
+        }
+        
+        .balance-info {
+          background-color: rgba(184, 134, 11, 0.1);
+          border: 1px solid rgba(184, 134, 11, 0.2);
+          border-radius: 0.5rem;
+          padding: 1rem;
+        }
+        
+        .form-select {
+          background-color: #121212;
+          border-color: #333;
+          color: #fff;
+        }
+      `;
+      
+      document.head.appendChild(style);
+    });
+  </script>
+</body>
+</html>

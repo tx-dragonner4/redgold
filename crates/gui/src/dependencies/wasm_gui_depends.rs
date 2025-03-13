@@ -8,16 +8,25 @@ use redgold_schema::config_data::ConfigData;
 use redgold_schema::explorer::DetailedAddress;
 use redgold_schema::keys::words_pass::{WordsPass, WordsPassMetadata};
 use redgold_schema::party::party_internal_data::PartyInternalData;
-use redgold_schema::structs::{AboutNodeResponse, Address, AddressInfo, NetworkEnvironment, PublicKey, SubmitTransactionResponse, SupportedCurrency, Transaction};
+use redgold_schema::structs::{AboutNodeResponse, Address, AddressInfo, ErrorInfo, NetworkEnvironment, PublicKey, PublicKeyType, SubmitTransactionResponse, SupportedCurrency, Transaction};
+use redgold_schema::{bytes_data, error_info, from_hex};
 use redgold_schema::tx::external_tx::ExternalTimedTransaction;
 use redgold_schema::tx::tx_builder::TransactionBuilder;
 use redgold_schema::util::times::current_time_millis;
 use redgold_schema::RgResult;
+use redgold_schema::observability::errors::EnhanceErrorInfo;
+use redgold_schema::proto_serde::ProtoSerde;
 use std::collections::HashMap;
 use std::future::Future;
 
 pub struct WasmGuiDepends {
 
+}
+
+impl WasmGuiDepends {
+    pub fn new() -> Self {
+        Self {}
+    }
 }
 
 impl GuiDepends for WasmGuiDepends {
@@ -81,7 +90,86 @@ impl GuiDepends for WasmGuiDepends {
     }
 
     fn parse_address(&self, address: impl Into<String>) -> RgResult<Address> {
-        todo!()
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::prelude::*;
+            use js_sys::{Object, Reflect};
+            
+            let address_str = address.into();
+            
+            // Try to parse as Ethereum address
+            #[wasm_bindgen(raw_module = "/src/utils/eth-address-utils.js")]
+            extern "C" {
+                #[wasm_bindgen(js_name = "validateEthereumAddress")]
+                fn validate_ethereum_address(address: &str) -> JsValue;
+            }
+            
+            // Call the JavaScript function
+            let result = validate_ethereum_address(&address_str);
+            
+            // Parse the result
+            let result_obj = Object::from(result);
+            
+            // Check if the address is valid
+            let is_valid_val = Reflect::get(&result_obj, &JsValue::from_str("isValid"))
+                .map_err(|_| ErrorInfo::error_info("Failed to get isValid from result"))?;
+            
+            if is_valid_val.as_bool().unwrap_or(false) {
+                // Get the normalized address
+                let address_val = Reflect::get(&result_obj, &JsValue::from_str("address"))
+                    .map_err(|_| ErrorInfo::error_info("Failed to get address from result"))?;
+                
+                let eth_address = address_val.as_string()
+                    .ok_or_else(|| ErrorInfo::error_info("Failed to convert address to string"))?;
+                
+                return Ok(Address::from_eth_direct(eth_address));
+            }
+            
+            // Try to parse as Bitcoin address
+            #[wasm_bindgen(raw_module = "/src/utils/bitcoin-address-utils.js")]
+            extern "C" {
+                #[wasm_bindgen(js_name = "validateBitcoinAddress")]
+                fn validate_bitcoin_address(address: &str) -> JsValue;
+            }
+            
+            // Call the JavaScript function
+            let result = validate_bitcoin_address(&address_str);
+            
+            // Parse the result
+            let result_obj = Object::from(result);
+            
+            // Check if the address is valid
+            let is_valid_val = Reflect::get(&result_obj, &JsValue::from_str("isValid"))
+                .map_err(|_| ErrorInfo::error_info("Failed to get isValid from result"))?;
+            
+            if is_valid_val.as_bool().unwrap_or(false) {
+                // Get the address
+                let address_val = Reflect::get(&result_obj, &JsValue::from_str("address"))
+                    .map_err(|_| ErrorInfo::error_info("Failed to get address from result"))?;
+                
+                let btc_address = address_val.as_string()
+                    .ok_or_else(|| ErrorInfo::error_info("Failed to convert address to string"))?;
+                
+                return Ok(Address::from_bitcoin(&btc_address));
+            }
+            
+            // Try to parse as hex with validation
+            if let Ok(a) = Address::from_hex(&address_str).and_then(|a| a.validated()) {
+                return Ok(a);
+            }
+            
+            // Finally try to parse as raw hex
+            if let Ok(a) = Address::raw_from_hex(address_str.clone()) {
+                return Ok(a);
+            }
+            
+            return Err(error_info(format!("Unable to parse address: {}", address_str)));
+        }
+        
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Err(ErrorInfo::error_info("parse_address is only available in WASM"))
+        }
     }
 
     fn set_network(&mut self, network: &NetworkEnvironment) {
@@ -174,7 +262,66 @@ impl GuiDepends for WasmGuiDepends {
     }
 
     fn xpub_public(&self, xpub: String, path: String) -> RgResult<PublicKey> {
-        todo!()
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::prelude::*;
+            use js_sys::{Array, Object, Reflect};
+            
+            // Define the JavaScript function to call
+            #[wasm_bindgen(raw_module = "/src/utils/xpub-utils.js")]
+            extern "C" {
+                #[wasm_bindgen(js_name = "derivePublicKeyFromXpub")]
+                fn derive_public_key_from_xpub(xpub: &str, path: &str) -> JsValue;
+            }
+            
+            // Call the JavaScript function
+            let result = derive_public_key_from_xpub(&xpub, &path);
+            
+            // Parse the result
+            let result_obj = Object::from(result);
+            
+            // Check for errors
+            let error_val = Reflect::get(&result_obj, &JsValue::from_str("error"))
+                .map_err(|_| ErrorInfo::error_info("Failed to get error from result"))?;
+            
+            if !error_val.is_null() {
+                let error_msg = error_val.as_string()
+                    .unwrap_or_else(|| "Unknown error".to_string());
+                return Err(ErrorInfo::error_info(&format!("Error deriving public key: {}", error_msg)));
+            }
+            
+            // Get the public key bytes
+            let public_key_bytes_val = Reflect::get(&result_obj, &JsValue::from_str("publicKeyBytes"))
+                .map_err(|_| ErrorInfo::error_info("Failed to get publicKeyBytes from result"))?;
+            
+            if public_key_bytes_val.is_null() {
+                return Err(ErrorInfo::error_info("Public key bytes are null"));
+            }
+            
+            let public_key_array = Array::from(&public_key_bytes_val);
+            let length = public_key_array.length() as usize;
+            let mut public_key_bytes = Vec::with_capacity(length);
+            
+            for i in 0..length {
+                let item = public_key_array.get(i as u32);
+                let byte = item.as_f64().ok_or_else(|| ErrorInfo::error_info("Failed to convert array item to number"))?;
+                public_key_bytes.push(byte as u8);
+            }
+            
+            // Create a PublicKey struct
+            let public_key = PublicKey {
+                bytes: bytes_data(public_key_bytes),
+                key_type: PublicKeyType::Secp256k1 as i32,
+                aux_data: None,
+            };
+            
+            Ok(public_key)
+        }
+        
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Err(ErrorInfo::error_info("xpub_public is only available in WASM"))
+        }
     }
 
     async fn get_24hr_delta(&self, currency: SupportedCurrency) -> f64 {

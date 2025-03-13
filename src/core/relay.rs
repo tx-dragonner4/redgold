@@ -158,6 +158,41 @@ impl RequestResponseAuth for Relay {
 
 
 #[derive(Clone)]
+pub struct NodeInternalStatus {
+    pub arc: WriteOneReadAll<NodeState>
+}
+
+impl NodeInternalStatus {
+    pub fn new() -> Self {
+        Self {
+            arc: WriteOneReadAll::new(NodeState::Initializing)
+        }
+    }
+    pub fn set(&mut self, state: NodeState) {
+        self.arc.write(state);
+    }
+    pub fn get(&self) -> NodeState {
+        self.arc.clone_read()
+    }
+    pub fn is_ready(&self) -> bool {
+        self.get() == NodeState::Ready
+    }
+    pub fn not_ready_err(&self) -> RgResult<()> {
+        if !self.is_ready() {
+            Err(error_info("Node is not ready"))
+        } else {
+            Ok(())
+        }
+    }
+    pub fn not_ready(&self) -> bool {
+        !self.is_ready()
+    }
+
+
+}
+
+
+#[derive(Clone)]
 pub struct Relay {
     /// Internal configuration
     pub node_config: NodeConfig,
@@ -187,7 +222,7 @@ pub struct Relay {
     /// This isn't really used anywhere, but might be useful for keeping track of some kind of
     /// state information, most operations are actually designed to avoid any dependence on this
     /// but maybe useful for information purposes / observability
-    pub node_state: Arc<AtomicCell<NodeState>>,
+    pub state: NodeInternalStatus,
     /// Channel for outgoing messages over UDP, this streams to the UDP stream socket
     /// This should only be used internally by outgoing peer handler
     pub udp_outgoing_messages: Channel<PeerMessage>,
@@ -1276,7 +1311,7 @@ impl Relay {
             transaction_channels: Arc::new(DashMap::new()),
             utxo_channels: Arc::new(DashMap::new()),
             trust: flume_send_help::new_channel::<TrustUpdate>(),
-            node_state: Arc::new(AtomicCell::new(NodeState::Initializing)),
+            state: NodeInternalStatus::new(),
             udp_outgoing_messages: flume_send_help::new_channel::<PeerMessage>(),
             discovery: flume_send_help::new_bounded_channel(100),
             mp_keygen_authorizations: Arc::new(Mutex::new(Default::default())),

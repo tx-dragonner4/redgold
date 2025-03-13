@@ -198,6 +198,21 @@ pub(crate) fn explorer_specific_routes(relay: Relay) -> impl Filter<Extract = (i
         .or(explorer_pools)
         .or(home)
         .or(explorer_recent)
-        .with(cors); // Apply CORS middleware here to avoid repetition;
+        .with(warp::cors()
+            .allow_any_origin()
+            .allow_headers(vec![
+                "Content-Type",
+                "Authorization",
+                "Accept",
+                "Origin",
+                "X-Requested-With",
+            ])
+            .allow_methods(&[
+                warp::http::Method::GET,
+                warp::http::Method::POST,
+                warp::http::Method::PUT,
+                warp::http::Method::DELETE,
+                warp::http::Method::OPTIONS,
+            ])); // Apply more permissive CORS middleware
     explorer_specific_routes
 }

@@ -329,6 +329,10 @@ pub async fn run_wrapper(relay: Relay) -> Result<(), ErrorInfo> {
 }
 
 async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
+    if c.relay.state.not_ready() {
+        info!("LiveE2E tick not ready");
+        return Ok(());
+    }
     let result1 = c.build_tx().await;
     let result = result1.log_error().clone();
     match result {

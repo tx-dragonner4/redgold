@@ -163,7 +163,7 @@ impl TxWriter {
 #[async_trait]
 impl TryRecvForEach<TxWriterMessage> for TxWriter {
     async fn try_recv_for_each(&mut self, message: TxWriterMessage) -> RgResult<()> {
-        info!("Tx writer received message: {:?}", message);
+        // info!("Tx writer received message: {:?}", message);
         self.process_message(message).await
     }
 }

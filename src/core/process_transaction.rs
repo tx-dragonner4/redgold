@@ -358,7 +358,7 @@ impl TransactionProcessContext {
     }
 
     async fn immediate_validation(&mut self, transaction: &Transaction) -> Result<(), ErrorInfo> {
-
+        self.relay.state.not_ready_err()?;
         // Check if we already have a rejection reason for this transaction and abort if so
         // returning the previous rejection reason.
         let ds = self.relay.ds.clone();
@@ -622,7 +622,9 @@ impl TransactionProcessContext {
         let pks = self.relay.node_config.seeds_now_pk();
         let threshold = pks.len() / 2;
         loop {
-            self.collect_peer_proofs(&hash, &mut observation_proofs).await?;
+            if self.collect_peer_proofs(&hash, &mut observation_proofs).await? {
+                break;
+            }
             retries += 1;
             tokio::time::sleep(Duration::from_secs(1)).await;
             let stored_proofs = self.relay.ds.observation.select_observation_edge(&hash).await?;
@@ -641,7 +643,7 @@ impl TransactionProcessContext {
                 break;
             }
         };
-        if !threshold_met {
+        if !threshold_met && self.relay.node_config.network.is_main_stage_network() {
             Err(error_info("Failed to meet threshold for acceptance after pending"))
                 .with_detail("num_proofs", observation_proofs.len().to_string())
                 .with_detail("threshold", threshold.to_string())?
@@ -667,7 +669,9 @@ impl TransactionProcessContext {
         let mut retries = 0;
         loop {
 
-            self.collect_peer_proofs(&hash, &mut observation_proofs).await?;
+            if self.collect_peer_proofs(&hash, &mut observation_proofs).await? {
+                break;
+            }
             retries += 1;
             tokio::time::sleep(Duration::from_secs(1)).await;
             let stored_proofs = self.relay.ds.observation.select_observation_edge(&hash).await?;
@@ -756,7 +760,7 @@ impl TransactionProcessContext {
         Ok(submit_response)
     }
 
-    async fn collect_peer_proofs(&mut self, hash: &Hash, observation_proofs: &mut HashSet<ObservationProof>) -> Result<(), ErrorInfo> {
+    async fn collect_peer_proofs(&mut self, hash: &Hash, observation_proofs: &mut HashSet<ObservationProof>) -> Result<bool, ErrorInfo> {
         let peers = self.relay.trusted_nodes().await?;
         // let peers = self.relay.ds.peer_store.active_nodes(None).await?;
         let mut obs_proof_req = Request::default();
@@ -785,10 +789,11 @@ impl TransactionProcessContext {
                     }
                 }
             }
+            Ok(false)
         } else {
             tracing::info!("No peers to collect observation proofs from");
+            Ok(true)
         }
-        Ok(())
     }
 
     // TODO: WArning this is actually wrong and will break everything, fix the done condition

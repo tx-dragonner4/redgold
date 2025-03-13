@@ -76,7 +76,7 @@ async fn historical_parity_debug_cached() {
         println!("tx hash {}", h);
         println!("tx time {}", tx.time().expect("").to_time_string());
         for i in tx.inputs.iter() {
-            let s = i.address().expect("").render_string().expect("");
+            let s = i.address.clone().expect("").render_string().expect("");
             println!("input address: {s}");
             let input_utxoid = i.utxo_id.clone().expect("utxo_id");
             let db_child = r.ds.utxo.utxo_children(&input_utxoid).await.unwrap();

@@ -65,14 +65,14 @@ impl ResolvedInput {
 
     /// Ignore validations already covered by the construction of this instance
     /// I.e. internally accepted but with no valid utxos
-    pub fn verify_proof(&self) -> Result<(), ErrorInfo> {
+    pub fn verify_proof(&mut self) -> Result<(), ErrorInfo> {
 
-        let prior_output = self.prior_output()?;
+        let prior_output = self.prior_output()?.clone();
         // TODO: Actually verify parent transaction hash matches input here right ?
         // Or is this done already?
-        let mut input = self.input.clone();
-        input.output = Some(prior_output.clone());
-        input.verify_assuming_enriched(&self.signable_hash)?;
+        self.input.output = Some(prior_output.clone());
+        self.input.address = prior_output.address.clone();
+        self.input.verify_assuming_enriched(&self.signable_hash)?;
         Ok(())
     }
     pub fn amount(&self) -> Result<Option<i64>, ErrorInfo> {
@@ -292,7 +292,7 @@ pub async fn resolve_input(
     if parent_time > time {
         return Err(ErrorInfo::error_info("Parent transaction is newer than child"));
     }
-    let resolved = ResolvedInput {
+    let mut resolved = ResolvedInput {
         input: input.clone(),
         parent_transaction: parent_tx,
         internal_accepted,

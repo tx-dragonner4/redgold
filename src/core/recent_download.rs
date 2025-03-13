@@ -1,5 +1,6 @@
 use crate::core::relay::Relay;
 use crate::core::resolver::{resolve_input, ResolvedInput};
+use crate::data::download::maybe_accept_new_transaction_if_no_conflicts;
 use async_trait::async_trait;
 use itertools::Itertools;
 use metrics::{counter, gauge};
@@ -53,13 +54,16 @@ impl RecentDownload {
                 }
             }
             if store {
-                counter!("redgold_recent_download_accepted_transactions").increment(1);
-                self.relay.write_transaction(
-                    &update.parent_transaction,
-                    update.parent_transaction.time()?.clone(),
-                    None,
-                    false
-                ).await?;
+                counter!("redgold_recent_download_attempted_accepted_transactions").increment(1);
+
+                let txs = vec![update.parent_transaction.clone()];
+                maybe_accept_new_transaction_if_no_conflicts(&self.relay, txs).await?;
+                // self.relay.write_transaction(
+                //     &update.parent_transaction,
+                //     update.parent_transaction.time()?.clone(),
+                //     None,
+                //     false
+                // ).await?;
                 //
                 // for u in &update.parent_transaction.utxo_outputs().unwrap_or(vec![]) {
                 //     if let Some(id) = &u.utxo_id {
@@ -78,7 +82,7 @@ impl RecentDownload {
 
                 // TODO: Check all UTXOs and see if they are in range and known
 
-                for input in &update.parent_transaction.inputs {
+                for input in update.parent_transaction.inputs.iter() {
                     if let Some(h) = input.utxo_id.as_ref().and_then(|i| i.transaction_hash.as_ref()) {
                         if !self.relay.ds.transaction_store.transaction_known(h).await? {
                             let resolved_input = resolve_input(
@@ -109,14 +113,18 @@ impl RecentDownload {
 #[async_trait]
 impl IntervalFold for RecentDownload {
     async fn interval_fold(&mut self) -> RgResult<()> {
+        if self.relay.state.not_ready() {
+            info!("RecentDownload tick not ready");
+            return Ok(());
+        }
         // Process any resolved inputs first
         let updates = self.relay.unknown_resolved_inputs.recv_while()?;
         for update in updates {
             self.process_resolved_input(update).await?;
         }
         
-        // Now query all UTXOs from all peers that are less than one day old
-        self.query_recent_utxos().await?;
+        // // Now query all UTXOs from all peers that are less than one day old
+        // self.query_recent_utxos().await?;
         
         Ok(())
     }

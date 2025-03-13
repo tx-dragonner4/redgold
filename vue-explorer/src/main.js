@@ -1,3 +1,7 @@
+// Polyfill Buffer for bitcoinjs-lib
+import { Buffer } from 'buffer';
+window.Buffer = Buffer;
+
 import "bootstrap/dist/css/bootstrap.min.css"
 import "bootstrap"
 import "@/assets/global.css"
@@ -21,7 +25,7 @@ import WasmTest from './components/WasmTest.vue';
 
 // Import utilities
 import './utils/wallet-connect';
-import webSocketClient from './utils/websocket-client';
+// import webSocketClient from './utils/websocket-client';
 
 // Define routes
 const routes = [
@@ -102,9 +106,17 @@ const initializeApp = async () => {
         store.state.wasm = wasmModule;
         
         // Initialize wallet connection and WebSocket
-        // console.log('Wallet connection utilities initialized');
-        // webSocketClient.connect();
-        // console.log('WebSocket client initialized');
+        console.log('Wallet connection utilities initialized');
+        
+        // Initialize and connect the WebSocket client
+        if (window.redgoldWasm) {
+            const rustWebSocketClient = await import('./utils/rust-websocket-client.js').then(module => module.default);
+            rustWebSocketClient.initialize();
+            rustWebSocketClient.connect();
+            console.log('Rust WebSocket client initialized and connected');
+        } else {
+            console.error('WASM module not loaded, WebSocket client initialization skipped');
+        }
         
         // Initialize app configuration
         store.dispatch('initConfigData');

@@ -115,10 +115,10 @@ export default defineComponent({
       set: (value) => store.commit('setActivePortfolio', value)
     });
     
-    // Initialize active portfolio if not set
+    // Initialize active portfolio to null (None) by default
     onMounted(() => {
-      if (!activePortfolio.value && portfolios.value.length > 0) {
-        store.commit('setActivePortfolio', portfolios.value[0]);
+      if (activePortfolio.value === undefined) {
+        store.commit('setActivePortfolio', null);
       }
     });
     

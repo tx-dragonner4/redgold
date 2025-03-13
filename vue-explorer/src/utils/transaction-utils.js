@@ -2,8 +2,9 @@
  * Utility functions for working with transactions via WASM bindings
  */
 
-// Import the wasm module (this will be available after wasm compilation)
-import * as wasm from '../../public/pkg/redgold_gui';
+// Import the wasm module
+// Use the global wasm instance that's initialized in main.js
+const wasm = window.redgoldWasm;
 
 /**
  * Validates a Redgold address

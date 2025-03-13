@@ -53,30 +53,45 @@ export default defineComponent({
     };
   },
   mixins: [fetchHashInfo],
+  created() {
+    // Start fetching prices and swap info in parallel
+    this.fetchPrices();
+    this.fetchSwapInformation();
+  },
   methods: {
     handleSubmit() {
       this.$router.push(`/hash/${this.searchValue}`);
-    }
-  },
-  async created() {
-    this.usdBtc = await this.btcUsdPrice();
-    this.usdEth = await this.ethUsdPrice();
-    // Commit the value to the store
-    this.$store.commit('setBtcExchangeRate', this.usdBtc);
-    this.$store.commit('setEthExchangeRate', this.usdEth);
+    },
+    async fetchPrices() {
+      this.usdBtc = await this.btcUsdPrice();
+      this.usdEth = await this.ethUsdPrice();
+      // Commit the value to the store
+      this.$store.commit('setBtcExchangeRate', this.usdBtc);
+      this.$store.commit('setEthExchangeRate', this.usdEth);
 
-    console.log(this.usdBtc);
-    this.usdBtcStr = this.usdBtc.toFixed(2);
-    this.usdEthStr = this.usdEth.toFixed(2);
-    let swapInfo = await this.fetchSwapInfo();
-    if (swapInfo != null) {
-      this.topPartyKey = swapInfo['public_key'];
-      if ('Bitcoin' in swapInfo.central_prices) {
-        this.usdRdg = swapInfo.central_prices['Bitcoin'].min_ask_estimated
-        this.rgdBtc = swapInfo.central_prices['Bitcoin'].min_ask
-        this.rgdBtcStr = this.rgdBtc.toFixed(2);
-        this.usdRdgStr = this.usdRdg.toFixed(2);
-      }
+      console.log(this.usdBtc);
+      this.usdBtcStr = this.usdBtc.toFixed(2);
+      this.usdEthStr = this.usdEth.toFixed(2);
+    },
+    fetchSwapInformation() {
+      // Use promise chaining instead of await
+      console.log("Starting fetchSwapInformation");
+      this.fetchSwapInfo()
+        .then(swapInfo => {
+          console.log("Processing swap info in component");
+          if (swapInfo != null) {
+            this.topPartyKey = swapInfo['public_key'];
+            if ('Bitcoin' in swapInfo.central_prices) {
+              this.usdRdg = swapInfo.central_prices['Bitcoin'].min_ask_estimated;
+              this.rgdBtc = swapInfo.central_prices['Bitcoin'].min_ask;
+              this.rgdBtcStr = this.rgdBtc.toFixed(2);
+              this.usdRdgStr = this.usdRdg.toFixed(2);
+            }
+          }
+        })
+        .catch(error => {
+          console.error("Error in fetchSwapInformation:", error);
+        });
     }
   }
 });

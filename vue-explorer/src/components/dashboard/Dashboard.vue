@@ -295,10 +295,8 @@ export default defineComponent({
     };
     
     onMounted(() => {
-      // Set active portfolio if not already set
-      if (!store.getters.getActivePortfolio && portfolios.value.length > 0) {
-        store.commit('setActivePortfolio', portfolios.value[0]);
-      }
+      // No longer automatically setting active portfolio to first portfolio
+      // This allows the default "None" value to be used
     });
 
     return {

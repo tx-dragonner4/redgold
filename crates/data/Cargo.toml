@@ -32,6 +32,12 @@ polars = { features = ["parquet"], version = "0.38.3" }
 chrono = "0.4.35"
 toml = {workspace = true}
 tokio = { version = "1.36.0", features = ["rt", "process"]}
+parquet = "54.0.0"
+arrow = "54.2.1"
+arrow-array = "54.0.0"
+arrow-schema = "54.0.0"
+arrow-data = "54.0.0"
+serde_arrow = {workspace = true}
 
 [build-dependencies]
 sqlx = { version = "0.7.2", features = [ "runtime-tokio-native-tls" , "sqlite"] } # Tokio:

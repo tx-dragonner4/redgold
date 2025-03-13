@@ -2,7 +2,7 @@
   <div class="app-header">
   <div class="top-header">
     <div class="left-section">
-      <router-link :to="isExplorerRoute ? '/app' : '/'" class="logo">
+      <router-link :to="router.currentRoute.value.path.startsWith('/app') ? '/app' : '/'" class="logo">
         <img :src="require('@/assets/logo.png')" alt="Logo" class="logo-img">
         <h3>Redgold</h3>
       </router-link>
@@ -68,6 +68,7 @@ export default defineComponent({
     const isRootRoute = computed(() => router.currentRoute.value.path === '/');
 
     return {
+      router,
       isExplorerRoute,
       isRootRoute
     };

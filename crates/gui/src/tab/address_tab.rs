@@ -57,6 +57,7 @@ impl AddressTabState {
             contact: Some(self.contact_name.clone()),
             related_keysource: string,
             source: None,
+            self_owned: None,
         }
     }
     pub fn address_tab<G>(&mut self, ui: &mut Ui, _ctx: &Context, g: &G) -> AddressTabDelta

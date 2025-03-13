@@ -52,7 +52,7 @@ impl AddressEvent {
             AddressEvent::External(e) => Some(e.other_address.clone()),
             AddressEvent::Internal(t) =>
             if t.tx.is_swap() {
-                t.tx.first_input_address()
+                t.tx.resolved_first_input_address()
                     .and_then(|a| a.render_string().ok())
             } else {
                 None

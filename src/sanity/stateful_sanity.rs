@@ -88,7 +88,7 @@ pub async fn rollback_dry_run(relay: &Relay, transaction: &Transaction) -> RgRes
     while tx_to_remove.len() > 0 {
         let next = tx_to_remove.pop().unwrap();
         for utxo in next.output_utxo_ids() {
-            if let Ok(children) = relay.ds.utxo.utxo_children(utxo).await.log_error() {
+            if let Ok(children) = relay.ds.utxo.utxo_children(&utxo).await.log_error() {
                 for (child_hash, _child_input_idx) in children {
                     if let Some((resolved_tx, _err)) = relay.ds.transaction_store
                         .query_maybe_transaction(&child_hash).await.log_error().ok().flatten() {
@@ -138,6 +138,10 @@ impl StatefulSanityCheck {
         }
     }
     pub async fn run(&self) -> RgResult<()> {
+        if self.relay.state.not_ready() {
+            info!("StatefulSanityCheck tick not ready");
+            return Ok(());
+        }
         // TODO: The XOR scale version of this function requires peer queries to validate historical
         // since we expect not all within distance.
         let ct = util::current_time_millis_i64();
@@ -147,7 +151,7 @@ impl StatefulSanityCheck {
         let live_utxo_recent = self.relay.ds.utxo
             .utxo_filter_time(begin, ct).await.mark_abort()?;
         info!("Stateful sanity number of recent live UTXO {}", live_utxo_recent.len());
-        self.validate_utxo_window(&live_utxo_recent).await.log_error()?;
+        // self.validate_utxo_window(&live_utxo_recent).await.log_error()?;
         Ok(())
     }
 

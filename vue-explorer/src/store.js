@@ -119,6 +119,7 @@ export const store = createStore({
         webSocketConnected: false, // Whether the WebSocket is connected
         lastWebSocketMessageSize: 0, // Size of the last WebSocket message in bytes
         webSocketError: null, // Any WebSocket errors
+        walletBalance: 0, // Connected wallet Redgold balance
         
         // Portfolio management
         activePortfolio: null,
@@ -221,6 +222,9 @@ export const store = createStore({
         getWebSocketError: (state) => {
             return state.webSocketError;
         },
+        getWalletBalance: (state) => {
+            return state.walletBalance;
+        },
         
         // Portfolio getters
         getActivePortfolio: (state) => {
@@ -313,6 +317,9 @@ export const store = createStore({
         },
         setWebSocketError(state, error) {
             state.webSocketError = error;
+        },
+        setWalletBalance(state, balance) {
+            state.walletBalance = balance;
         },
         
         // Portfolio mutations

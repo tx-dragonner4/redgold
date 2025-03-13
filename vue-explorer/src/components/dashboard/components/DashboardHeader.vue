@@ -21,15 +21,18 @@
 </template>
 
 <script>
-import { defineComponent, ref } from 'vue';
+import { defineComponent, ref, computed } from 'vue';
+import { useStore } from 'vuex';
 import { formatCurrencyAbbreviated } from '../../../utils/app-utils.js';
 
 export default defineComponent({
   name: 'DashboardHeader',
   emits: ['refresh'],
   setup(props, { emit }) {
-    // Dummy wallet balance value
-    const walletBalance = ref(69420);
+    const store = useStore();
+    
+    // Get wallet balance from store
+    const walletBalance = computed(() => store.getters.getWalletBalance);
     const currency = ref('USD');
 
     const refreshDashboard = () => {

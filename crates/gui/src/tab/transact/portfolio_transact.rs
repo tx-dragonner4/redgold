@@ -145,7 +145,7 @@ impl PortfolioState {
             let map = pev.portfolio_request_events.enriched_events.clone().unwrap();
             let matching_portfolios = pev.portfolio_request_events.events
             .iter()
-            .filter(|p| p.tx.input_addresses().contains(&addr))
+            .filter(|p| p.tx.input_address_set().contains(&addr))
                 .map(|x| (map.get(&x.tx.hash_or()).cloned(), x.clone()))
             .collect_vec();
 

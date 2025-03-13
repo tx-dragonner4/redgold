@@ -13,6 +13,22 @@ pub fn init_logging() {
 }
 
 
+pub trait JsValueExt {
+    fn to_js(&self) -> JsValue;
+}
+
+impl JsValueExt for String {
+    fn to_js(&self) -> JsValue {
+        JsValue::from_str(self)
+    }
+}
+
+impl JsValueExt for &str {
+    fn to_js(&self) -> JsValue {
+        JsValue::from_str(self)
+    }
+}
+
 
 pub fn proto_hex_to_json_inner(b: String) -> RgResult<String> {
     let b = from_hex(b)?;

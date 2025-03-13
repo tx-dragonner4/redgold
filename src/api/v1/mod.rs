@@ -307,7 +307,8 @@ pub fn v1_api_routes(r: Arc<Relay>) -> impl Filter<Extract = (impl warp::Reply +
                 request: None,
             };
             ws.on_upgrade(move |socket| handle_connection(socket, api))
-        });
+        })
+        .with(warp::cors().allow_any_origin());
         // .and_then_as(move |api_data: ApiData| async move {
         //     public_swap_lookup(api_data).await
         // });
@@ -392,9 +393,7 @@ pub async fn handle_connection_inner(
             Some(msg) = ws_rx.next() => {
                 let msg = msg.error_info("Message")?;
                 let msg = decode_message(msg)?;
-                let sub = msg.subscribe.ok_msg("Subscribe")?;
-                let sub_changed = sub_last.as_ref().map(|s| s != &sub).unwrap_or(true);
-                if sub_changed {
+                if let Some(sub) = msg.subscribe.as_ref() {
                     all_sub_addrs.clear();
                     for s in sub.public_keys.iter() {
                         all_sub_addrs.extend(s.to_all_addresses_for_network(&api.relay.node_config.network)?);
@@ -506,6 +505,3 @@ async fn balance_lookup(relay: Arc<Relay>, hash: String) -> RgResult<CurrencyAmo
     }
     Ok(total)
 }
-
-
-

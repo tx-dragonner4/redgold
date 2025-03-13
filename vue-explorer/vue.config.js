@@ -1,5 +1,6 @@
 const { defineConfig } = require('@vue/cli-service')
 const path = require('path')
+const webpack = require('webpack')
 
 module.exports = defineConfig({
   transpileDependencies: true,
@@ -15,6 +16,20 @@ module.exports = defineConfig({
         usePolling: true,
       },
     },
+  },
+  // Configure webpack to handle WebAssembly modules
+  configureWebpack: {
+    experiments: {
+      asyncWebAssembly: true,
+    },
+    // Define feature flags for Vue 3
+    plugins: [
+      new webpack.DefinePlugin({
+        __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false',
+        __VUE_OPTIONS_API__: 'true',
+        __VUE_PROD_DEVTOOLS__: 'false'
+      })
+    ]
   },
   chainWebpack: config => {
     config.plugins.delete('fork-ts-checker');
@@ -35,5 +50,15 @@ module.exports = defineConfig({
       });
       return args;
     });
+    
+    // Add Buffer polyfill for bitcoinjs-lib
+    config.plugin('provide').use(webpack.ProvidePlugin, [{
+      Buffer: ['buffer', 'Buffer'],
+    }]);
+    
+    // Add fallbacks for node modules
+    config.resolve.fallback = {
+      buffer: require.resolve('buffer/'),
+    };
   }
 })

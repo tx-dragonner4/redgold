@@ -53,7 +53,7 @@ pub mod data_request {
     include!(concat!(env!("OUT_DIR"), "/data_request.rs"));
 }
 
-
+pub mod arrow_ser;
 pub mod address;
 pub mod hash;
 pub mod block;

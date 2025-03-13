@@ -82,7 +82,11 @@ export default {
         ],
         peers: [],
         observations: []
-      }
+      },
+      // Initialize these properties to prevent Vue warnings
+      transactions: [],
+      peers: [],
+      observations: []
     }
   },
   methods: {
@@ -99,7 +103,12 @@ export default {
   mounted() {
 
     let url = this.getUrl()
-    axios.get(`${url}/explorer`)
+    axios.get(`${url}/explorer`, {
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+          }
+        })
         .then(response => {
           let data = response.data;
           this.data.data = data;
@@ -109,7 +118,7 @@ export default {
           this.observations = data['recent_observations'];
         })
         .catch(error => {
-          console.error(error);
+          console.error("AxiosError", error);
         });
   }
 }

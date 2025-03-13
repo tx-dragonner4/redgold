@@ -2,6 +2,7 @@ use crate::api::client::public_client::PublicClient;
 // use crate::api::p2p_io::rgnetwork::Event;
 // use crate::api::p2p_io::P2P;
 use redgold_common::client::http::RgHttpClient;
+use redgold_sanity::all_time_sanity::run_sanity_check_all_time;
 use crate::api::control_api::ControlClient;
 use crate::api::rosetta::models::Peer;
 use crate::api::{control_api, rosetta};
@@ -98,7 +99,8 @@ impl Node {
         relay2: Relay,
         // runtimes: NodeRuntimes
     ) -> Result<(), ErrorInfo> {
-        let relay = relay2.clone();
+        let mut relay = relay2.clone();
+        relay.state.set(NodeState::ParityCheck);
         let node_config = relay.node_config.clone();
 
         relay.ds.run_migrations_fallback_delete(
@@ -139,6 +141,7 @@ impl Node {
         let labels = [("executable_checksum_last_8".to_string(), last_8), id.get(0).cloned().expect("id")];
         gauge!("redgold_node_executable_checksum_last_8", &labels).set(1.0);
 
+        let all_time_sanity = run_sanity_check_all_time(&relay.ds, true).await?;
 
         Ok(())
     }
@@ -169,7 +172,7 @@ impl Node {
 
     pub async fn from_config(relay: Relay) -> Result<Node, ErrorInfo> {
 
-        let node = Self {
+        let mut node = Self {
             relay: relay.clone()
         };
 
@@ -262,8 +265,6 @@ impl Node {
                     }
                 }
             }
-
-
         }
 
         trace!("Node ready");
@@ -278,6 +279,7 @@ impl Node {
         let id = relay.node_config.gauge_id().to_vec();
         let labels = [("genesis_hash".to_string(), gen_tx), id.get(0).cloned().expect("id")];
         gauge!("redgold.node.genesis_hash", &labels).set(1.0);
+        node.relay.state.set(NodeState::Ready);
         return Ok(node);
     }
 

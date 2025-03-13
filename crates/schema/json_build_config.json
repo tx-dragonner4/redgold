@@ -266,14 +266,6 @@
       ]
     },
     {
-      "scope": "type",
-      "description": "Hash for oneof enum",
-      "attr": "#[derive(serde::Serialize, serde::Deserialize, std::hash::Hash, std::cmp::Eq)]\n#[serde_with::serde_as]",
-      "paths": [
-        
-      ]
-    },
-    {
       "scope": "field",
       "description": "hex bytes",
       "attr": "#[serde_as(as = \"serde_with::hex::Hex\")]",
@@ -289,16 +281,19 @@
     },
     {
       "scope": "field",
-      "description": "skip string default values",
-      "attr": "#[serde(skip_serializing_if = \"String::is_empty\", default)]",
+      "description": "skip string default values skip_serializing_if = \"String::is_empty\",",
+      "attr": "#[serde(default)]",
       "paths": [
-        "structs.VersionInfo.executable_checksum"
+        "structs.VersionInfo.executable_checksum",
+        "structs.ErrorInfo.description",
+        "structs.ErrorInfo.lib_message",
+        "structs.ErrorInfo.description_extended"
       ]
     },
     {
       "scope": "field",
-      "description": "skip option default values",
-      "attr": "#[serde(skip_serializing_if = \"Option::is_none\", default, deserialize_with = \"prost_helper::deserialize_null_default\")]",
+      "description": "skip option default values, skip_serializing_if = \"Option::is_none\", ",
+      "attr": "#[serde(default, skip_serializing_if = \"Option::is_none\", deserialize_with = \"prost_helper::deserialize_null_default\")]",
       "paths": [
         "structs.StandardRequest.selector",
         "structs.OutputContract.code_execution_contract",
@@ -429,9 +424,10 @@
     },
     {
       "scope": "field",
-      "description": "skip vec default values",
-      "attr": "#[serde(skip_serializing_if = \"Vec::is_empty\", default, deserialize_with = \"prost_helper::deserialize_null_default\")]",
+      "description": "skip vec default values skip_serializing_if = \"Vec::is_empty\", ",
+      "attr": "#[serde(default, skip_serializing_if = \"Vec::is_empty\", deserialize_with = \"prost_helper::deserialize_null_default\")]",
       "paths": [
+        "structs.ErrorInfo.details",
         "structs.OutputContract.weights",
         "structs.OutputContract.standard_contracts",
         "structs.StandardData.typed_value_list",
@@ -462,8 +458,8 @@
     },
     {
       "scope": "field",
-      "description": "skip 0 for any num",
-      "attr": "#[serde(skip_serializing_if = \"num_traits::identities::Zero::is_zero\", default)]",
+      "description": "skip 0 for any num skip_serializing_if = \"num_traits::identities::Zero::is_zero\", ",
+      "attr": "#[serde(default, deserialize_with = \"prost_helper::deserialize_null_default\")]",
       "paths": [
         "structs.Hash.hash_type",
         "structs.Address.currency",

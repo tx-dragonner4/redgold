@@ -58,95 +58,51 @@ pub async fn download_msg(
     response.as_error_info()?;
     response.download_response.ok_msg("Missing download response")
 }
-//
-// pub async fn download_all(
-//     relay: &Relay,
-//     start_time: i64,
-//     end_time: i64,
-//     key: &structs::PublicKey,
-// ) -> Result<bool, ErrorInfo> {
-//
-//     let mut got_data = false;
-//
-//     if let Ok(dr) = download_msg(
-//         &relay,
-//         start_time,
-//         end_time,
-//         DownloadDataType::UtxoEntry,
-//         key.clone(),
-//     ).await.log_error().with_err_count("redgold.download.utxo_error") {
-//         // TODO: Change this to include peer observations as well to determine if it's sufficient to accept.
-//         let utxo_entries = dr.utxo_entries;
-//         counter!("redgold.download.utxo").increment(utxo_entries.len() as u64);
-//         for utxo in utxo_entries {
-//             if let Some(utxo_id) = utxo.utxo_id.as_ref() {
-//                 got_data = true;
-//                 if !relay.utxo_channels.contains_key(utxo_id) {
-//                     relay.ds.transaction_store.insert_utxo(&utxo, None).await.with_err_count("redgold.download.utxo_insert_error").ok();
-//                 }
-//             }
-//         }
-//     }
-//
-//     if let Ok(dr) = download_msg(
-//         &relay,
-//         start_time,
-//         end_time,
-//         DownloadDataType::TransactionEntry,
-//         key.clone(),
-//     ).await.log_error().with_err_count("redgold.download.transaction_error") {
-//         // TODO: Change this to include peer observations as well to determine if it's sufficient to accept.
-//         let txs = dr.transactions;
-//         counter!("redgold.download.transaction").increment(txs.len() as u64);
-//         for txe in txs {
-//             if let Some(tx) = txe.transaction.as_ref() {
-//                 got_data = true;
-//                 if !relay.transaction_known(&tx.calculate_hash()).await? {
-//                     relay
-//                         .write_transaction(&tx, txe.time as i64, None, true)
-//                         .await?;
-//                 }
-//             }
-//         }
-//     }
-//
-//     if let Ok(dr) = download_msg(
-//         &relay,
-//         start_time,
-//         end_time,
-//         DownloadDataType::ObservationEntry,
-//         key.clone(),
-//     ).await.log_error().with_err_count("redgold.download.observation_error") {
-//         // TODO: Change this to include peer observations as well to determine if it's sufficient to accept.
-//         let obes = dr.observations;
-//         counter!("redgold.download.observation").increment(obes.len() as u64);
-//         for obe in obes {
-//             got_data = true;
-//             if let Some(tx) = obe.observation.as_ref() {
-//                 relay.ds.observation.insert_observation_and_edges(tx).await
-//                     .with_err_count("redgold.download.observation_insert_error").ok();;
-//             }
-//         }
-//     }
-//
-//     if let Ok(dr) = download_msg(
-//         &relay,
-//         start_time,
-//         end_time,
-//         DownloadDataType::ObservationEdgeEntry,
-//         key.clone(),
-//     ).await.log_error().with_err_count("redgold.download.observation_edge_error") {
-//         // TODO: Change this to include peer observations as well to determine if it's sufficient to accept.
-//         let obes = dr.observation_edges;
-//         counter!("redgold.download.observation").increment(obes.len() as u64);
-//         for obe in obes {
-//             got_data = true;
-//             relay.ds.observation.insert_observation_edge(&obe).await
-//                 .with_err_count("redgold.download.oe_insert_error").ok();;
-//         }
-//     }
-//     Ok(got_data)
-// }
+
+
+pub trait DsConflictCheck {
+    async fn no_conflicts(&self, ds: &DataStore) -> RgResult<bool>;
+}
+
+impl DsConflictCheck for Transaction {
+    async fn no_conflicts(&self, ds: &DataStore) -> RgResult<bool> {
+        let mut valid = true;
+        for utxo in self.utxo_inputs() {
+            if ds.utxo.utxo_id_valid(&utxo).await? && ds.utxo.utxo_children(&utxo).await?.is_empty() {
+                continue;
+            }
+            valid = false;
+            break;
+        }
+        Ok(valid)
+    }
+}
+
+pub async fn maybe_accept_new_transaction_if_no_conflicts(relay: &Relay, txs: Vec<Transaction>) -> RgResult<()> {
+    let mut sorted_txs = txs.into_iter()
+    .filter_map(|t| t.time().ok().cloned().map(|time| (time, t)))
+    .sorted_by_key(|(time, _)| *time)
+    .map(|(_, tx)| tx)
+    .collect::<Vec<_>>();
+    
+    for tx in sorted_txs {
+        // Check if transaction has conflicts.
+        // Sanity check to make sure we're not accepting a known tx.
+        let valid = true;
+        let maybe = relay.ds.transaction_store.query_maybe_transaction(&tx.hash_or()).await?;
+        if maybe.is_none() {
+            if tx.no_conflicts(&relay.ds).await? {
+                relay.ds.accept_transaction(&tx, *(tx.time()?), None, true).await?;
+            } else {
+                counter!("redgold_download_tx_conflicting_tx").increment(1);
+            }
+        } else {
+            counter!("redgold_download_tx_mysterious_post_check_tx").increment(1);
+        }
+    }
+    Ok(())
+}
+
 
 /**
 Current 'direct trusted' download process to bootstrap historical data.
@@ -155,8 +111,20 @@ Should not interfere with other live synchronization processes. Requests backwar
 Actual future download process should start with getting the current parquet part file
 snapshot through IPFS for all the different data types. The compacted format.
 */
-pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> RgResult<()> {
+pub async fn download(mut relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> RgResult<()> {
+    relay.state.set(NodeState::Downloading);
+    
+
     let mut perf_timer = PerfTimer::new();
+
+    // TODO: Not this, also a maximum earliest lookback period.
+    // let bootstrap = bootstrap_pks.get(0).safe_get_msg("bootstrap").clone();
+
+    // Force genesis configuration
+    if let Some(g_time) = download_genesis(&relay, bootstrap_pks.clone()).await? {
+        // Workaround to get genesis currently valid UTXOs
+        // download_all(&relay, g_time - 1, g_time + 1, &bootstrap).await?;
+    }
 
     // First bootstrap off UTXO set within peer distance
     let start_time = util::current_time_millis_i64();
@@ -179,14 +147,14 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
     .into_iter().filter(|utxo_id| !threshold_utxo_ids.contains(utxo_id)).collect::<Vec<_>>();
     gauge!("redgold_download_utxo_ids_threshold_discard", &relay.node_config.gauge_id()).set(threshold_discard_utxo_ids.len() as f64);
 
-    for utxo_id in threshold_discard_utxo_ids {
-        if let Some(h) = utxo_id.transaction_hash.as_ref() {
-            let t = relay.ds.transaction_store.query_maybe_transaction(h).await?;
-            if let Some((tx, _)) = t {  
-                relay.rollback_transaction(&tx, "Rollback utxo id not in threshold".to_error_info()).await?;
-            }
-        }
-    }
+    // for utxo_id in threshold_discard_utxo_ids {
+    //     if let Some(h) = utxo_id.transaction_hash.as_ref() {
+    //         let t = relay.ds.transaction_store.query_maybe_transaction(h).await?;
+    //         if let Some((tx, _)) = t {  
+    //             relay.rollback_transaction(&tx, "Rollback utxo id not in threshold".to_error_info()).await?;
+    //         }
+    //     }
+    // }
     
     let missing_utxo_ids = filter_known_utxo_ids(&relay, &threshold_utxo_ids).await?;
 
@@ -195,9 +163,16 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
     // Live UTXO transactions merged
 
     info!("Missing UTXO hashes on download: {}", missing_utxo_ids.len());
-    batch_resolve_txs(&relay, missing_utxo_ids
-        .iter().flat_map(|utxo_id| utxo_id.transaction_hash.as_ref().cloned())
-        .collect(), &bootstrap_pks, false, true).await?;
+    // batch_resolve_txs(&relay, missing_utxo_ids
+    //     .iter().flat_map(|utxo_id| utxo_id.transaction_hash.as_ref().cloned())
+    //     .collect(), &bootstrap_pks, false, false).await?;
+    // let noop_utxo_txs = noop_batch_resolve_txs(&relay, missing_utxo_ids
+    //     .iter().flat_map(|utxo_id| utxo_id.transaction_hash.as_ref().cloned())
+    //     .collect(), &bootstrap_pks).await?;
+
+    // for tx in noop_txs {
+    //     relay.ds.accept_transaction(&tx.transaction.unwrap(), tx.time as i64, None, false).await?;
+    // }
 
 
     // Historical Transactions -- todo: truncate time based on disk space
@@ -215,7 +190,12 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
 
     gauge!("redgold_download_tx_missing_hashes", &relay.node_config.gauge_id()).set(missing_historical_tx_hashes.len() as f64);
 
-    batch_resolve_txs(&relay, missing_historical_tx_hashes, &bootstrap_pks, false, false).await?;
+    let tx_results = noop_batch_resolve_txs(&relay, missing_historical_tx_hashes, &bootstrap_pks).await?;
+    let new_txs = tx_results.into_iter().filter_map(|t| t.transaction)
+    .collect::<Vec<_>>();
+
+    maybe_accept_new_transaction_if_no_conflicts(&relay, new_txs).await?;
+
 
     // Historical Observations -- todo: truncate time based on disk space, and/or truncate by live utxo set
 
@@ -241,15 +221,6 @@ pub async fn download(relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> R
 
     // Time slice by days backwards.
     let no_data_count = 0;
-
-    // TODO: Not this, also a maximum earliest lookback period.
-    let bootstrap = bootstrap_pks.get(0).expect("bootstrap").clone();
-
-    // Force genesis configuration
-    if let Some(g_time) = download_genesis(&relay, bootstrap_pks).await? {
-        // Workaround to get genesis currently valid UTXOs
-        // download_all(&relay, g_time - 1, g_time + 1, &bootstrap).await?;
-    }
 
     //
     // let mut cur_end = start_time;
@@ -300,7 +271,7 @@ async fn filter_known_utxo_ids(relay: &Relay, utxo_ids: &HashSet<UtxoId>) -> Res
             if !children.is_empty() {
                 for (child, _) in children {
                     if let Some((tx, _)) = relay.ds.transaction_store.query_maybe_transaction(&child).await? {
-                        relay.rollback_transaction(&tx, "Rollback majority utxo valid".to_error_info()).await?;
+                        // relay.rollback_transaction(&tx, "Rollback majority utxo valid".to_error_info()).await?;
                     }
                 }
             }
@@ -346,9 +317,9 @@ batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<
                             if is_observation {
                                 relay.ds.observation.insert_observation_and_edges(txa).await?;
                             } else {
-                                relay.ds.accept_transaction(
-                                    &txa, tx.time as i64, None, update_utxo
-                                ).await?;
+                                // relay.ds.accept_transaction(
+                                //     &txa, tx.time as i64, None, update_utxo
+                                // ).await?;
                             }
                         }
                     }
@@ -365,6 +336,46 @@ batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<
 
 
     Ok(())
+}
+
+async fn noop_batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>) -> RgResult<Vec<TransactionEntry>> {
+
+    let mut results = vec![];
+    let mut still_missing = missing_hashes.clone();
+
+    while !still_missing.is_empty() {
+        for pk in bootstrap_pks {
+            for chunk in missing_hashes.chunks(1000) {
+                let success =
+                    process_batch_resolve(relay, pk, chunk.to_vec(), false).await;
+                if let Ok(s) = success {
+                    for tx in s {
+                        if let Some(txa) = tx.transaction.as_ref() {
+                            let hash = txa.hash_or();
+                            still_missing.retain(|h| { h != &hash });
+                            results.push(tx);
+                            // if is_observation {
+                            //     relay.ds.observation.insert_observation_and_edges(txa).await?;
+                            // } else {
+                            //     relay.ds.accept_transaction(
+                            //         &txa, tx.time as i64, None, update_utxo
+                            //     ).await?;
+                            // }
+                        }
+                    }
+                }
+            }
+        }
+        if still_missing.is_empty() {
+            break;
+        }
+        // error!("Still missing txs: {}", still_missing.len());
+        // error!("Still missing txs: {}", still_missing.json_or());
+        return Err(ErrorInfo::error_info("Unable to resolve all transaction hashes during download, ran out of nodes"));
+    }
+
+
+    Ok(results)
 }
 
 async fn process_batch_resolve(
@@ -652,7 +663,7 @@ pub async fn process_download_request(
         },
         // TODO: not this
         complete_response: true,
-        hashes: hashes,
+        hashes,
         utxo_ids,
     })
 }

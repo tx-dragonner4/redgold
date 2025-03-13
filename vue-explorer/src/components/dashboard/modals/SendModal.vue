@@ -2,36 +2,119 @@
   <div class="send-modal" v-if="show">
     <div class="modal-backdrop" @click="close"></div>
     <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title">Send {{ currentDenomination }}</h5>
+      <div class="modal-header py-2">
+        <div class="d-flex align-items-center w-100">
+          <h4 class="modal-title mb-0 me-4">Send</h4>
+          <!-- Transaction Stage Indicator -->
+          <div class="transaction-stages flex-grow-1">
+            <div class="stage-container">
+              <div 
+                v-for="(stage, index) in stages" 
+                :key="stage.id"
+                class="stage"
+                :class="{ 
+                  'active': currentStage >= index, 
+                  'completed': currentStage > index 
+                }"
+              >
+                <div class="stage-number">{{ index + 1 }}</div>
+                <div class="stage-label">{{ stage.label }}</div>
+                <div class="stage-connector" v-if="index < stages.length - 1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
         <button type="button" class="btn-close" @click="close" aria-label="Close"></button>
       </div>
       
       <div class="modal-body">
-        <!-- Transaction Stage Indicator -->
-        <div class="transaction-stages mb-4">
-          <div class="stage-container">
-            <div 
-              v-for="(stage, index) in stages" 
-              :key="stage.id"
-              class="stage"
-              :class="{ 
-                'active': currentStage >= index, 
-                'completed': currentStage > index 
-              }"
-            >
-              <div class="stage-number">{{ index + 1 }}</div>
-              <div class="stage-label">{{ stage.label }}</div>
-              <div class="stage-connector" v-if="index < stages.length - 1"></div>
-            </div>
-          </div>
-        </div>
         
         <!-- Stage 1: Prepare Transaction -->
         <div v-if="currentStage === 0" class="transaction-form">
+
+                    
+          <!-- Destination -->
+          <div class="form-group mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <label class="form-label field-label">Destination</label>
+              <div class="address-mode-toggle">
+                <button 
+                  class="toggle-btn" 
+                  :class="{ 'active': !useSavedAddress }"
+                  @click="useSavedAddress = false"
+                >
+                  Raw
+                </button>
+                <button 
+                  class="toggle-btn" 
+                  :class="{ 'active': useSavedAddress }"
+                  @click="useSavedAddress = true"
+                >
+                  Saved
+                </button>
+              </div>
+            </div>
+            
+            <!-- Raw Address Input -->
+            <div v-if="!useSavedAddress">
+              <div class="input-group mb-2">
+                <input 
+                  type="text" 
+                  class="form-control" 
+                  v-model="recipientAddress" 
+                  placeholder="Enter address here"
+                  :class="{ 'is-invalid': errors.recipientAddress }"
+                />
+              </div>
+              <small class="form-text text-danger" v-if="errors.recipientAddress">
+                {{ errors.recipientAddress }}
+              </small>
+              
+              <!-- Save Address Button -->
+              <button 
+                class="btn btn-outline-secondary btn-sm mt-2 mb-2" 
+                @click="saveAddress = !saveAddress"
+                v-if="!isAddressFromSaved && recipientAddress"
+              >
+                Save to new address
+              </button>
+              
+              <!-- Address Name Input (if saving) -->
+              <div class="mb-2" v-if="saveAddress">
+                <input 
+                  type="text" 
+                  class="form-control" 
+                  v-model="newAddressName" 
+                  placeholder="Enter a name for this address"
+                />
+                <small class="form-text text-danger" v-if="errors.newAddressName">
+                  {{ errors.newAddressName }}
+                </small>
+              </div>
+            </div>
+            
+            <!-- Saved Addresses Dropdown -->
+            <div v-else>
+              <select 
+                class="form-select" 
+                v-model="selectedSavedAddressId"
+                @change="onSavedAddressChange"
+              >
+                <option value="" disabled selected>Select a saved address</option>
+                <option 
+                  v-for="address in savedAddresses" 
+                  :key="address.id" 
+                  :value="address.id"
+                >
+                  {{ address.name }} - {{ truncateAddress(address.address) }}
+                </option>
+              </select>
+            </div>
+          </div>
+          
           <!-- Currency Denomination Toggle -->
           <div class="form-group mb-3">
-            <label class="form-label">Denomination</label>
+            <label class="form-label field-label">Denomination</label>
             <div class="btn-group w-100">
               <button 
                 class="btn" 
@@ -52,7 +135,7 @@
           
           <!-- Amount Input -->
           <div class="form-group mb-3">
-            <label class="form-label">Amount</label>
+            <label class="form-label field-label">Amount</label>
             <div class="input-group">
               <span class="input-group-text" v-if="currentDenomination === 'USD'">$</span>
               <input 
@@ -75,73 +158,10 @@
               {{ errors.amount }}
             </small>
           </div>
-          
-          <!-- Recipient Address -->
-          <div class="form-group mb-3">
-            <label class="form-label">Recipient Address</label>
-            <div class="input-group mb-2">
-              <input 
-                type="text" 
-                class="form-control" 
-                v-model="recipientAddress" 
-                placeholder="Enter address or select from saved"
-                :class="{ 'is-invalid': errors.recipientAddress }"
-              />
-              <button 
-                class="btn btn-outline-secondary dropdown-toggle" 
-                type="button" 
-                data-bs-toggle="dropdown" 
-                aria-expanded="false"
-                v-if="savedAddresses.length > 0"
-              >
-                Saved
-              </button>
-              <ul class="dropdown-menu dropdown-menu-end" v-if="savedAddresses.length > 0">
-                <li v-for="address in savedAddresses" :key="address.id">
-                  <a 
-                    class="dropdown-item" 
-                    href="#" 
-                    @click.prevent="selectSavedAddress(address)"
-                  >
-                    {{ address.name }} - {{ truncateAddress(address.address) }}
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <small class="form-text text-danger" v-if="errors.recipientAddress">
-              {{ errors.recipientAddress }}
-            </small>
-            
-            <!-- Save Address Checkbox -->
-            <div class="form-check mb-2" v-if="!isAddressFromSaved && recipientAddress">
-              <input 
-                class="form-check-input" 
-                type="checkbox" 
-                id="saveAddressCheck" 
-                v-model="saveAddress"
-              />
-              <label class="form-check-label" for="saveAddressCheck">
-                Save this address
-              </label>
-            </div>
-            
-            <!-- Address Name Input (if saving) -->
-            <div class="mb-2" v-if="saveAddress">
-              <input 
-                type="text" 
-                class="form-control" 
-                v-model="newAddressName" 
-                placeholder="Enter a name for this address"
-              />
-              <small class="form-text text-danger" v-if="errors.newAddressName">
-                {{ errors.newAddressName }}
-              </small>
-            </div>
-          </div>
-          
+
           <!-- Transaction Fee -->
           <div class="form-group mb-3">
-            <label class="form-label">Transaction Fee</label>
+            <label class="form-label field-label">Transaction Fee</label>
             <div class="fee-options mb-2">
               <button 
                 v-for="(fee, key) in feePresets" 
@@ -334,6 +354,17 @@
 <script>
 import { defineComponent, ref, computed, watch, onMounted } from 'vue';
 import { useStore } from 'vuex';
+import { 
+  validateAddress, 
+  prepareTransaction, 
+  signTransaction, 
+  broadcastTransaction,
+  getTransactionFeePresets,
+  estimateConfirmationTime,
+  formatAddress,
+  usdToRdg,
+  rdgToUsd
+} from '../../../utils/transaction-utils.js';
 
 export default defineComponent({
   name: 'SendModal',
@@ -345,8 +376,6 @@ export default defineComponent({
   },
   emits: ['close', 'transaction-complete'],
   setup(props, { emit }) {
-    const store = useStore();
-    
     // Transaction stages
     const stages = [
       { id: 'prepare', label: 'Prepare' },
@@ -362,6 +391,8 @@ export default defineComponent({
     const saveAddress = ref(false);
     const newAddressName = ref('');
     const isAddressFromSaved = ref(false);
+    const useSavedAddress = ref(false);
+    const selectedSavedAddressId = ref('');
     
     // Fee settings
     const feePresets = ref({
@@ -384,12 +415,13 @@ export default defineComponent({
       newAddressName: ''
     });
     
-    // Mock data (in a real app, this would come from the store)
-    const availableBalance = ref(100); // Mock balance in RDG
-    const rdgToUsdRate = ref(1.25); // Mock exchange rate
+    // Get data from store
+    const store = useStore();
+    const availableBalance = computed(() => store.state.walletBalance || 100); // Fallback to 100 if not set
+    const rdgToUsdRate = computed(() => store.state.exchangeRate || 1.25); // Fallback to 1.25 if not set
     
-    // Mock saved addresses
-    const savedAddresses = ref([
+    // Get saved addresses from store or use defaults
+    const savedAddresses = computed(() => store.state.savedAddresses || [
       { id: 1, name: 'My Wallet', address: 'rdg1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs0gep3w' },
       { id: 2, name: 'Exchange', address: 'rdg1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs0gep3w' }
     ]);
@@ -403,6 +435,12 @@ export default defineComponent({
              !errors.value.newAddressName &&
              parseFloat(amount.value) + getCurrentFee() <= availableBalance.value;
     });
+    
+    // Currency conversion methods
+    const rdgToUsd = (rdgAmount) => {
+      if (!rdgAmount) return 0;
+      return (parseFloat(rdgAmount) * 100).toFixed(2);
+    };
     
     // Methods
     const close = () => {
@@ -430,26 +468,23 @@ export default defineComponent({
       };
     };
     
-    const usdToRdg = (usdAmount) => {
-      if (!usdAmount) return '0.00';
-      return (parseFloat(usdAmount) / rdgToUsdRate.value).toFixed(6);
-    };
-    
-    const rdgToUsd = (rdgAmount) => {
-      if (!rdgAmount) return '0.00';
-      return (parseFloat(rdgAmount) * rdgToUsdRate.value).toFixed(2);
-    };
-    
-    const truncateAddress = (address) => {
-      if (!address) return '';
-      return address.substring(0, 8) + '...' + address.substring(address.length - 8);
-    };
+    // Use the imported utility functions
+    const truncateAddress = formatAddress;
     
     const selectSavedAddress = (address) => {
       recipientAddress.value = address.address;
       isAddressFromSaved.value = true;
       saveAddress.value = false;
-      validateAddress();
+      validateRecipientAddress();
+    };
+    
+    const onSavedAddressChange = () => {
+      if (selectedSavedAddressId.value) {
+        const selectedAddress = savedAddresses.value.find(addr => addr.id === selectedSavedAddressId.value);
+        if (selectedAddress) {
+          selectSavedAddress(selectedAddress);
+        }
+      }
     };
     
     const getCurrentFee = () => {
@@ -467,10 +502,7 @@ export default defineComponent({
     };
     
     const getConfirmationTime = () => {
-      const fee = getCurrentFee();
-      if (fee >= feePresets.value.high) return '~1 minute';
-      if (fee >= feePresets.value.medium) return '~5 minutes';
-      return '~15 minutes';
+      return estimateConfirmationTime(getCurrentFee(), feePresets.value);
     };
     
     const formatBalance = (balance) => {
@@ -500,7 +532,7 @@ export default defineComponent({
       return true;
     };
     
-    const validateAddress = () => {
+    const validateRecipientAddress = () => {
       errors.value.recipientAddress = '';
       
       if (!recipientAddress.value) {
@@ -508,9 +540,8 @@ export default defineComponent({
         return false;
       }
       
-      // In a real app, we would call the WASM validate_address function
-      // For now, we'll just do a simple check
-      if (!recipientAddress.value.startsWith('rdg1') || recipientAddress.value.length < 20) {
+      // Use the WASM validate_address function
+      if (!validateAddress(recipientAddress.value)) {
         errors.value.recipientAddress = 'Invalid Redgold address';
         return false;
       }
@@ -530,10 +561,10 @@ export default defineComponent({
     };
     
     // Transaction methods
-    const prepareTransaction = async () => {
+    const prepareTx = async () => {
       // Validate all fields
       const isAmountValid = validateAmount();
-      const isAddressValid = validateAddress();
+      const isAddressValid = validateRecipientAddress();
       const isNameValid = validateNewAddressName();
       
       if (!isAmountValid || !isAddressValid || !isNameValid) {
@@ -541,26 +572,42 @@ export default defineComponent({
       }
       
       try {
-        // In a real app, we would call the WASM prepare_transaction function
-        // For now, we'll just mock it
-        console.log('Preparing transaction...');
-        console.log('Amount:', amount.value);
-        console.log('Recipient:', recipientAddress.value);
-        console.log('Fee:', getCurrentFee());
+        generalError.value = '';
+        
+        // Call the WASM prepare_transaction function
+        const txAmount = currentDenomination.value === 'USD' 
+          ? usdToRdg(amount.value, rdgToUsdRate.value) 
+          : parseFloat(amount.value);
+        
+        const result = prepareTransaction({
+          recipientAddress: recipientAddress.value,
+          amount: txAmount,
+          fee: getCurrentFee()
+        });
+        
+        if (!result.success) {
+          generalError.value = result.error || 'Failed to prepare transaction';
+          return;
+        }
+        
+        // Store the prepared transaction
+        preparedTransaction.value = result.transaction;
         
         // If saving the address, add it to saved addresses
         if (saveAddress.value && newAddressName.value) {
           const newAddress = {
-            id: savedAddresses.value.length + 1,
+            id: Date.now(), // Use timestamp as ID
             name: newAddressName.value,
             address: recipientAddress.value
           };
-          savedAddresses.value.push(newAddress);
-          console.log('Saved new address:', newAddress);
+          
+          // In a real app, this would update the store
+          if (store.state.savedAddresses) {
+            store.commit('addSavedAddress', newAddress);
+          } else {
+            console.log('Saved new address:', newAddress);
+          }
         }
-        
-        // Mock successful preparation
-        transactionHash.value = 'tx_' + Math.random().toString(36).substring(2, 15);
         
         // Move to next stage
         currentStage.value = 1;
@@ -570,52 +617,73 @@ export default defineComponent({
       }
     };
     
-    const signTransaction = async () => {
+    const signTx = async () => {
       try {
-        // In a real app, we would call the WASM sign_transaction function
-        // For now, we'll just mock it
-        console.log('Signing transaction...');
+        generalError.value = '';
         
-        // Mock successful signing
-        transactionHash.value = 'signed_' + Math.random().toString(36).substring(2, 15);
+        // Call the WASM sign_transaction function
+        const result = signTransaction({
+          transaction: preparedTransaction.value,
+          keyName: 'default' // Use default key for now
+        });
+        
+        if (!result.success) {
+          generalError.value = result.error || 'Failed to sign transaction';
+          return;
+        }
+        
+        // Store the signed transaction
+        signedTransaction.value = result.transaction;
+        transactionHash.value = result.transaction.hash || 'unknown';
         
         // Move to next stage
         currentStage.value = 2;
         
         // Start broadcasting
-        broadcastTransaction();
+        broadcastTx();
       } catch (error) {
         generalError.value = error.message || 'Failed to sign transaction';
         console.error('Error signing transaction:', error);
       }
     };
     
-    const broadcastTransaction = async () => {
+    const broadcastTx = async () => {
       try {
         // Set status to pending
         transactionStatus.value = 'pending';
+        generalError.value = '';
         
-        // In a real app, we would call the WASM broadcast_transaction function
-        // For now, we'll just mock it with a delay
-        console.log('Broadcasting transaction...');
+        // Call the WASM broadcast_transaction function
+        const result = broadcastTransaction(signedTransaction.value);
         
-        // Simulate network delay
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        if (!result.success) {
+          transactionStatus.value = 'error';
+          generalError.value = result.error || 'Failed to broadcast transaction';
+          return;
+        }
         
-        // Mock successful broadcast
+        // Update with successful broadcast
         transactionStatus.value = 'success';
+        transactionHash.value = result.hash || transactionHash.value;
         
         // Emit transaction complete event
         emit('transaction-complete', {
           hash: transactionHash.value,
-          amount: parseFloat(amount.value),
+          amount: parseFloat(currentDenomination.value === 'USD' 
+            ? usdToRdg(amount.value, rdgToUsdRate.value) 
+            : amount.value),
           fee: getCurrentFee(),
           recipient: recipientAddress.value,
-          timestamp: Date.now()
+          timestamp: result.timestamp || Date.now()
         });
         
         // Update balance (in a real app, this would happen via store)
-        availableBalance.value -= (parseFloat(amount.value) + getCurrentFee());
+        if (store.state.walletBalance !== undefined) {
+          const deductAmount = parseFloat(currentDenomination.value === 'USD' 
+            ? usdToRdg(amount.value, rdgToUsdRate.value) 
+            : amount.value) + getCurrentFee();
+          store.commit('updateWalletBalance', availableBalance.value - deductAmount);
+        }
       } catch (error) {
         transactionStatus.value = 'error';
         generalError.value = error.message || 'Failed to broadcast transaction';
@@ -640,7 +708,7 @@ export default defineComponent({
     
     // Watch for changes to validate in real-time
     watch(amount, validateAmount);
-    watch(recipientAddress, validateAddress);
+    watch(recipientAddress, validateRecipientAddress);
     watch(newAddressName, validateNewAddressName);
     
     // Watch for denomination changes
@@ -654,12 +722,20 @@ export default defineComponent({
       }
     });
     
+    // Transaction data
+    const preparedTransaction = ref(null);
+    const signedTransaction = ref(null);
+    
     // Load fee presets on mount
     onMounted(async () => {
       try {
-        // In a real app, we would call the WASM get_transaction_fee_presets function
-        // For now, we'll just use the default values
-        console.log('Loading fee presets...');
+        // Call the WASM get_transaction_fee_presets function
+        const presets = getTransactionFeePresets();
+        if (presets && Object.keys(presets).length > 0) {
+          feePresets.value = presets;
+          // Set default fee to medium
+          customFee.value = presets.medium;
+        }
       } catch (error) {
         console.error('Error loading fee presets:', error);
       }
@@ -675,6 +751,8 @@ export default defineComponent({
       saveAddress,
       newAddressName,
       isAddressFromSaved,
+      useSavedAddress,
+      selectedSavedAddressId,
       feePresets,
       selectedFeePreset,
       customFee,
@@ -688,18 +766,20 @@ export default defineComponent({
       
       // Methods
       close,
-      usdToRdg,
-      rdgToUsd,
       truncateAddress,
       selectSavedAddress,
+      onSavedAddressChange,
       getCurrentFee,
       selectFeePreset,
       getConfirmationTime,
       formatBalance,
-      prepareTransaction,
-      signTransaction,
+      prepareTransaction: prepareTx,
+      signTransaction: signTx,
       copyHash,
-      viewTransaction
+      viewTransaction,
+      
+      // Currency conversion
+      rdgToUsd
     };
   }
 });
@@ -715,7 +795,43 @@ export default defineComponent({
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1050;
+  z-index: 100000;
+}
+
+/* Field Label Styling - Similar to NET ASSET VALUE but lighter and bolder */
+.field-label {
+  font-size: 0.85rem;
+  color: #e0e0e0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+/* Address Mode Toggle */
+.address-mode-toggle {
+  display: flex;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #333;
+}
+
+.toggle-btn {
+  padding: 4px 12px;
+  background-color: #2a2a2a;
+  border: none;
+  color: #999;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.toggle-btn.active {
+  background-color: #b8860b;
+  color: #fff;
+}
+
+.toggle-btn:first-child {
+  border-right: 1px solid #333;
 }
 
 .modal-backdrop {
@@ -725,25 +841,56 @@ export default defineComponent({
   width: 100%;
   height: 100%;
   background-color: rgba(0, 0, 0, 0.5);
+  z-index: 100000; /* Same as .send-modal to ensure it covers the sidebar */
 }
 
 .modal-content {
   position: relative;
   width: 100%;
-  max-width: 600px;
+  max-width: 650px;
   background-color: #1e1e1e;
   color: #fff;
   border-radius: 0.5rem;
   box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.5);
-  z-index: 1051;
+  z-index: 100001;
+}
+
+/* Darker input fields */
+.form-control {
+  background-color: #121212;
+  border-color: #333;
+  color: #fff;
+}
+
+.form-control:focus {
+  background-color: #1a1a1a;
+  color: #fff;
+  border-color: #b8860b;
+  box-shadow: 0 0 0 0.25rem rgba(184, 134, 11, 0.25);
+}
+
+/* Placeholder text styling */
+.form-control::placeholder {
+  color: #999999;
+  opacity: 1;
+}
+
+.input-group-text {
+  background-color: #2a2a2a;
+  border-color: #333;
+  color: #241c1c;
 }
 
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem;
+  padding: 0.5rem 1rem; /* Reduced vertical padding */
   border-bottom: 1px solid #333;
+}
+
+.modal-title {
+  margin-bottom: 10px;
 }
 
 .modal-body {
@@ -761,14 +908,20 @@ export default defineComponent({
 
 /* Transaction Stages */
 .transaction-stages {
-  margin-bottom: 1.5rem;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center; /* Align with the 'Send' heading */
 }
 
 .stage-container {
+  padding-top: 10px;
+  margin-bottom: -30px;
   display: flex;
-  justify-content: space-between;
-  position: relative;
-  padding: 0 1rem;
+  /* justify-content: flex-start; */
+  /* position: relative; */
+  /* width: 100%; */
+  /* padding-bottom: 0; No bottom padding */
+  /* margin-bottom: 0; No bottom margin */
 }
 
 .stage {
@@ -777,23 +930,28 @@ export default defineComponent({
   align-items: center;
   position: relative;
   z-index: 1;
+  margin: 0 3.2rem;
+  /* Remove fixed height to prevent squishing */
+  /* padding-bottom: 0; No bottom padding */
 }
 
 .stage-number {
-  width: 2rem;
-  height: 2rem;
+  width: 2.2rem;
+  height: 2.2rem;
   border-radius: 50%;
   background-color: #333;
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 0.5rem;
+  /* margin-bottom: 0.1rem; Minimal spacing */
   transition: background-color 0.3s;
+  font-weight: 600;
+  font-size: 1rem;
 }
 
 .stage.active .stage-number {
-  background-color: #007bff;
+  background-color: #765500; /* Darker gold color (DarkGoldenrod) */
 }
 
 .stage.completed .stage-number {
@@ -801,9 +959,12 @@ export default defineComponent({
 }
 
 .stage-label {
-  font-size: 0.8rem;
+  font-size: 0.7rem; /* Smaller font */
   color: #aaa;
   transition: color 0.3s;
+  font-weight: 500;
+  /* line-height: 1; Tighter line height */
+  /* margin-bottom: 0; No bottom margin */
 }
 
 .stage.active .stage-label,
@@ -813,9 +974,9 @@ export default defineComponent({
 
 .stage-connector {
   position: absolute;
-  top: 1rem;
-  left: 2rem;
-  width: calc(100% - 2rem);
+  top: 1.1rem;
+  left: 2.2rem;
+  width: calc(100% - 2.2rem);
   height: 2px;
   background-color: #333;
   z-index: 0;
@@ -823,7 +984,7 @@ export default defineComponent({
 
 .stage.active .stage-connector,
 .stage.completed .stage-connector {
-  background-color: #007bff;
+  background-color: #b8860b; /* Darker gold color (DarkGoldenrod) */
 }
 
 /* Transaction Details */
@@ -864,10 +1025,34 @@ export default defineComponent({
   gap: 0.5rem;
 }
 
+/* Override Bootstrap primary button colors to use gold */
+.btn-primary {
+  background-color: #b8860b !important;
+  border-color: #b8860b !important;
+}
+
+.btn-outline-primary {
+  color: #b8860b !important;
+  border-color: #b8860b !important;
+}
+
+.btn-outline-primary:hover {
+  background-color: rgba(184, 134, 11, 0.1) !important;
+}
+
+.text-primary {
+  color: #b8860b !important;
+}
+
+.spinner-border.text-primary {
+  border-color: #b8860b !important;
+  border-right-color: transparent !important;
+}
+
 /* Balance Info */
 .balance-info {
-  background-color: rgba(0, 123, 255, 0.1);
-  border: 1px solid rgba(0, 123, 255, 0.2);
+  background-color: rgba(184, 134, 11, 0.1); /* Gold color with opacity */
+  border: 1px solid rgba(184, 134, 11, 0.2); /* Gold color with opacity */
   border-radius: 0.5rem;
   padding: 1rem;
 }

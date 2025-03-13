@@ -20,7 +20,7 @@ use redgold_keys::address_external::ToBitcoinAddress;
 use redgold_keys::address_support::AddressSupport;
 use redgold_keys::external_tx_support::ExternalTxSupport;
 use redgold_keys::proof_support::PublicKeySupport;
-use redgold_keys::transaction_support::TransactionSupport;
+use redgold_keys::transaction_support::{InputSupport, TransactionSupport};
 use redgold_schema::conf::node_config::NodeConfig;
 use redgold_schema::explorer::{AddressPoolInfo, BriefTransaction, BriefUtxoEntry, DetailedAddress, DetailedInput, DetailedObservation, DetailedObservationMetadata, DetailedOutput, DetailedPartyEvent, DetailedPeer, DetailedPeerNode, DetailedTransaction, DetailedTrust, ExplorerFaucetResponse, ExplorerHashSearchResponse, ExplorerPoolInfoResponse, ExplorerPoolsResponse, ExternalTxidInfo, NodeSignerDetailed, PartyRelatedInfo, PeerSignerDetailed, PoolMember, RecentDashboardResponse, SwapStatus, TransactionSwapInfo, UtxoChild};
 use redgold_schema::helpers::easy_json::EasyJson;
@@ -220,7 +220,7 @@ pub fn convert_events(pid: &PartyInternalData, nc: &NodeConfig) -> RgResult<Vec<
                 };
                 de.other_address = {
                     if inc {
-                        i.tx.first_input_address()
+                        i.tx.first_input_address().cloned()
                     } else {
                         i.tx.first_output_address_non_input_or_fee()
                     }
@@ -654,7 +654,7 @@ async fn convert_detailed_transaction(r: &Relay, t: &TransactionInfo) -> Result<
         let input = DetailedInput {
             transaction_hash: u.transaction_hash.clone().map(|t| t.hex()).safe_get_msg("Missing transaction hash?")?.clone(),
             output_index: u.output_index.clone(),
-            address: i.address()?.render_string()?,
+            address: i.preferred_calculated_address()?.render_string()?,
             input_amount,
         };
         inputs.push(input);

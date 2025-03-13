@@ -435,6 +435,7 @@ pub enum RgDebugCommand {
     Usb(CopyUsb),
     ServerInfo(ServerInfo),
     NostrKey(NostrKey),
+    ReplicateDataStore(ReplicateDataStore),
 }
 
 #[derive(Args, Debug, Clone, Serialize, Deserialize)]
@@ -483,6 +484,14 @@ pub struct NostrKey {
     #[clap(long, default_value = "100")]
     pub iterations: i64
 
+}
+
+/// Replicate data_store related files from all servers
+#[derive(Args, Debug, Clone, Serialize, Deserialize)]
+pub struct ReplicateDataStore {
+    /// Server index to replicate, defaults to all servers if not specified
+    #[clap(short, long)]
+    pub server_index: Option<i32>,
 }
 
 /// Debug Commands

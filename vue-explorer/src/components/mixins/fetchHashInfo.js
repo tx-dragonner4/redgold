@@ -32,23 +32,27 @@ export default {
             // console.log(data);
             return Number(data.data.rates.USD)
         },
-        async fetchSwapInfo() {
-            try {
-                let url = this.getUrl()
-                let input = `${url}/explorer/swap`;
-                const response = await fetch(input);
-
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-
-                const data = await response.json();
-                console.log(data)
-                return data
-            } catch (error) {
-                console.error('An error occurred:', error);
-                return null;
-            }
+        fetchSwapInfo() {
+            // Return a promise without awaiting it
+            let url = this.getUrl()
+            let input = `${url}/explorer/swap`;
+            console.log("Fetching swap info from", input);
+            
+            return fetch(input)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log("Swap info received:", data);
+                    return data;
+                })
+                .catch(error => {
+                    console.error('An error occurred in fetchSwapInfo:', error);
+                    return null;
+                });
         },
         async fetchData(offset = null, limit = null) {
             const hash = this.$route.params.param; // get the hash from the route parameter

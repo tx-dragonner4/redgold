@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::ops::Add;
 
 use crate::proof_support::{ProofSupport, PublicKeySupport};
@@ -6,13 +7,17 @@ use itertools::Itertools;
 use log::info;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::proto_serde::ProtoSerde;
-use redgold_schema::structs::{Address, AddressDescriptor, CurrencyAmount, DebugSerChange, DebugSerChange2, ErrorInfo, Hash, Input, NetworkEnvironment, Output, Proof, PublicKey, SupportedCurrency, TimeSponsor, Transaction, TransactionOptions};
+use redgold_schema::structs::{Address, AddressDescriptor, CurrencyAmount, DebugSerChange, DebugSerChange2, ErrorInfo, Hash, Input, NetworkEnvironment, Output, Proof, PublicKey, SupportedCurrency, SwapFulfillment, TimeSponsor, Transaction, TransactionOptions};
 use redgold_schema::{structs, RgResult, SafeOption};
 use redgold_schema::errors::into_error::ToErrorInfo;
 use crate::address_external::ToBitcoinAddress;
 use redgold_schema::util::times::current_time_millis;
 
 pub trait TransactionSupport {
+    fn all_input_addresses(&self) -> RgResult<Vec<Address>>;
+    fn swap_fulfillment_amount_and_destination_and_origin(&self) -> Option<(&SwapFulfillment, &CurrencyAmount, &Address, Address)>;
+    // fn first_input_address(&self) -> Option<Address>;
+    // fn input_address_set(&self) -> HashSet<Address>;
     fn output_rdg_amount_of_exclude_address(&self, address: &Address) -> CurrencyAmount;
     fn outputs_of_exclude_address(&self, addr: &Address) -> impl Iterator<Item = &Output>;
     fn output_rdg_amount_of_address(&self, address: &Address) -> CurrencyAmount;
@@ -41,6 +46,29 @@ fn proto_ser_remove_opt_change() {
 }
 
 impl TransactionSupport for Transaction {
+
+
+    fn swap_fulfillment_amount_and_destination_and_origin(&self) -> Option<(&SwapFulfillment, &CurrencyAmount, &Address, Address)> {
+        self.first_input_address().and_then(|origin|
+            self.outputs.iter().filter_map(|o| {
+                o.swap_fulfillment().and_then(|f| {
+                    o.opt_amount_typed_ref().and_then(|a|
+                        o.address.as_ref().map(|addr| (f, a, addr, origin.clone()))
+                    )
+                })
+            }).next()
+        )
+    }
+
+
+    fn all_input_addresses(&self) -> RgResult<Vec<Address>> {
+        let mut res = vec![];
+        for i in self.inputs.iter() {
+            res.extend(i.all_input_addresses()?.into_iter());
+        }
+        Ok(res)
+    }
+
     fn time_sponsor(&mut self, key_pair: KeyPair) -> RgResult<Transaction> {
         let x = self.with_hash();
         let hash = x.hash_or();
@@ -171,14 +199,38 @@ impl TransactionSupport for Transaction {
 }
 
 pub trait InputSupport {
+    fn preferred_calculated_address(&self) -> RgResult<Address>;
+    fn all_input_addresses(&self) -> RgResult<Vec<Address>>;
     // This does not verify the address on the prior output
     fn verify_signatures_only(&self, hash: &Hash) -> Result<(), ErrorInfo>;
     fn verify_assuming_enriched(&self, hash: &Hash) -> Result<(), ErrorInfo>;
-    fn to_multisig_address(&self, threshold: i64) -> Address;
+    // fn to_multisig_address(&self, threshold: i64) -> Address;
 }
 
 impl InputSupport for Input {
 
+
+    fn all_input_addresses(&self) -> RgResult<Vec<Address>> {
+        if self.proof.len() == 1 {
+            let proof = self.proof.get(0).ok_msg("Missing proof")?;
+            let pk = proof.public_key.safe_get_msg("Missing Public key on proof to get input address")?;
+            pk.to_all_addresses()
+        } else {
+            let a = self.address.safe_get_msg("Missing address on input")?;
+            Ok(vec![a.clone()])
+        }
+    }
+
+    fn preferred_calculated_address(&self) -> RgResult<Address> {
+        if self.proof.len() == 1 {
+            let proof = self.proof.get(0).ok_msg("Missing proof")?;
+            let pk = proof.public_key.safe_get_msg("Missing Public key on proof to get input address")?;
+            pk.address()
+        } else {
+            let a = self.address.safe_get_msg("Missing address on input")?;
+            Ok(a.clone())
+        }
+    }
 
     // This does not verify the address on the prior output
     fn verify_signatures_only(&self, hash: &Hash) -> Result<(), ErrorInfo> {
@@ -219,13 +271,13 @@ impl InputSupport for Input {
         Ok(())
     }
 
-    fn to_multisig_address(&self, threshold: i64) -> Address {
-        Address::from_multisig_public_keys_and_threshold(
-            &self.proof.iter()
-                .flat_map(|p| p.public_key.clone())
-                .collect_vec(),
-            threshold
-        )
-    }
+    // fn to_multisig_address(&self, threshold: i64) -> Address {
+    //     Address::from_multisig_public_keys_and_threshold(
+    //         &self.proof.iter()
+    //             .flat_map(|p| p.public_key.clone())
+    //             .collect_vec(),
+    //         threshold
+    //     )
+    // }
 
 }
