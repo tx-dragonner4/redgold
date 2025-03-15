@@ -4,6 +4,7 @@ use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::proto_serde::ProtoSerde;
 use redgold_schema::structs::{Address, SupportedCurrency};
 use redgold_schema::{error_info, RgResult};
+use crate::TestConstants;
 
 pub trait AddressSupport {
     fn parse_address(&self) -> RgResult<Address>;
@@ -22,6 +23,8 @@ impl<T : Into<String> + Clone> AddressSupport for T {
         } else if let Ok(a) = crate::eth::address_parser::parse_address(&str_rep) {
             a
         } else if let Ok(a) = Address::from_hex(&str_rep).and_then(|a| a.validated()) {
+            a
+        } else if let Ok(a) = Address::raw_from_hex(str_rep.clone()) {
             a
         } else {
             return Err(error_info("Unable to parse address: ".to_string())).add(str_rep.clone());
@@ -54,6 +57,13 @@ impl<T : Into<String> + Clone> AddressSupport for T {
 
 #[test]
 pub fn address_parse_test(){
+    let tc = TestConstants::new();
+    let a1 = tc.address_1.render_string().unwrap();
+    let a11 = a1.parse_address().unwrap();
+    assert_eq!(tc.address_1, a11);
+    let a2 = tc.key_pair().public_key().address().unwrap();
+    let a22 = a2.render_string().unwrap().parse_address().unwrap();
+    assert_eq!(a2, a22);
     let a = "6abbf9e602ea5230180e73088eec9ba27e1b11e41a51e560c7c57e3155e42a87".parse_address().unwrap();
     println!("{}", a.render_string().unwrap());
 }

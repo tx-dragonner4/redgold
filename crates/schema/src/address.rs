@@ -285,10 +285,6 @@ impl Address {
         Self::new_raw(from_hex(hex.into())?).validated()
     }
 
-    pub fn from_hex(hex: impl AsRef<str>) -> RgResult<Address> {
-        Self::raw_from_hex(hex.as_ref().to_string())
-    }
-
     pub fn currency_or(&self) -> SupportedCurrency {
         self.currency()
     }
