@@ -71,7 +71,7 @@ impl TransactionCollection {
         Self { tx_map, utxo_to_child, genesis, removed_transactions: vec![] }
     }
 
-    pub fn remove_non_genesis_traverse_hashes(&mut self, hashes: Vec<Hash>) {
+    pub fn remove_non_genesis_traverse_hashes(&mut self, hashes: HashSet<Hash>) {
         let mut to_remove = vec![];
         for h in self.tx_map.keys() {
             if !hashes.contains(h) {
@@ -83,12 +83,12 @@ impl TransactionCollection {
         }
     }
 
-    pub fn traverse_genesis_hashes(&self) -> Vec<Hash> {
-        let mut hashes = vec![];
+    pub fn traverse_genesis_hashes(&self) -> HashSet<Hash> {
+        let mut hashes = HashSet::new();
         let mut hashes_to_explore = vec![self.genesis.clone()];
         while let Some(current_hash) = hashes_to_explore.pop() {
             if let Some(tx) = self.tx_map.get(&current_hash) {
-                hashes.push(current_hash.clone());
+                hashes.insert(current_hash.clone());
                 for output in tx.output_utxo_ids() {
                     if let Some(children) = self.utxo_to_child.get(&output) {
                         for child in children.iter() {
