@@ -114,6 +114,17 @@ impl UtxoStore {
         Ok(())
     }
 
+    pub async fn delete_transaction_edge_or(&self, hash: &Hash) -> RgResult<()> {
+        let bytes = hash.vec();
+        DataStoreContext::map_err_sqlx(sqlx::query!(
+            r#"DELETE FROM transaction_edge WHERE transaction_hash = ?1 OR child_transaction_hash = ?1"#,
+            bytes
+        )
+            .execute(&mut *self.ctx.pool().await?)
+            .await)?;
+        Ok(())
+    }
+
     pub async fn utxo_children_pool_opt(
         &self,
         utxo_id: &UtxoId,

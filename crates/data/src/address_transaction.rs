@@ -56,4 +56,18 @@ impl TransactionStore {
 
     }
 
+
+    pub async fn delete_address_transaction(&self, tx_hash: &Hash) -> RgResult<()> {
+        let hash_vec = tx_hash.vec();
+        let rows = sqlx::query!(
+            r#"
+        DELETE FROM address_transaction
+        WHERE tx_hash = ?1"#,
+           hash_vec
+        )
+            .execute(&mut *self.ctx.pool().await?)
+            .await;
+        let rows_m = DataStoreContext::map_err_sqlx(rows)?;
+        Ok(())
+    }
 }

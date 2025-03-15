@@ -451,6 +451,15 @@ impl DataStore {
         // } {}
         Ok(())
     }
+
+    pub async fn wal_checkpoint(&self) -> RgResult<()> {
+        let mut pool = self.ctx.pool().await?;
+        let res = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE);").execute(&mut *pool).await;
+        match res {
+            Ok(_) => Ok(()),
+            Err(e) => Err(error_info(format!("Wal checkpoint failed: {}", e.to_string()))),
+        }
+    }
 }
 
 impl DataStore {

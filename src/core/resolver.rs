@@ -108,11 +108,7 @@ pub async fn resolve_transaction_hash(
     // let all = peers.unwrap_or(relay.ds.peer_store
     //     .peers_near(hash, |pi| pi.transaction_hash).await?
     // );
-    let mut request = Request::default();
-    let mut resolve_request = ResolveHashRequest::default();
-    resolve_request.hash = Some(hash.clone());
-    resolve_request.output_index = output_index;
-    request.resolve_hash_request = Some(resolve_request);
+    let request = resolve_hash_request_form(hash, output_index);
     // TODO: on failure, notify peer manager to remove peer / consider inactive
 
     let results = relay.broadcast_async(
@@ -122,8 +118,23 @@ pub async fn resolve_transaction_hash(
     ).await?;
 
 
-    let mut resolve = ResolveTransactionHashResult::default();
+    let mut resolve = parse_resolve_response(hash, results);
     resolve.hash = hash.clone();
+
+    Ok(resolve)
+}
+
+pub fn resolve_hash_request_form(hash: &Hash, output_index: Option<i64>) -> Request {
+    let mut request = Request::default();
+    let mut resolve_request = ResolveHashRequest::default();
+    resolve_request.hash = Some(hash.clone());
+    resolve_request.output_index = output_index;
+    request.resolve_hash_request = Some(resolve_request);
+    request
+}
+
+pub fn parse_resolve_response(hash: &Hash, results: Vec<RgResult<Response>>) -> ResolveTransactionHashResult {
+    let mut resolve = ResolveTransactionHashResult::default();
     for result in results {
         if let Some(pk) = result.clone()
             .log_error()
@@ -149,9 +160,8 @@ pub async fn resolve_transaction_hash(
             }
         }
     }
-    Ok(resolve)
+    resolve
 }
-
 
 pub fn validate_single_result(
     hash: &Hash,
@@ -227,7 +237,7 @@ pub async fn resolve_input(
                 let proofs = get_obs_proofs(&relay, t).await?;
                 if proofs.len() > 0 {
                     info!("UTXO not valid {}, checking for attempting rollback after {attempts} attempts", utxo_id.json_or());
-                    relay.rollback_transaction(t, info.clone()).await?;
+                    // relay.rollback_transaction(t, info.clone()).await?;
                     internal_valid_index = true;
                     break;
                 }

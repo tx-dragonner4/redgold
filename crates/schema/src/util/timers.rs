@@ -29,7 +29,9 @@ impl PerfTimer {
 
     pub fn record(&mut self, name: impl Into<String>) {
         let millis = self.millis();
-        self.map.insert(name.into(), millis);
+        let name = name.into();
+        self.map.insert(name.clone(), millis);
+        info!("Timer {}-{} took {} seconds", self.name.clone().unwrap_or("unnamed".to_string()), name , self.seconds());
     }
 
     pub fn millis(&mut self) -> i64 {

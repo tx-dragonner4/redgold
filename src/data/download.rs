@@ -28,6 +28,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use tokio_stream::Elapsed;
 use tracing::{error, info};
+use redgold_sanity::all_time_sanity::run_sanity_check_all_time;
 
 #[derive(Clone, Debug)]
 pub struct DownloadMaxTimes {
@@ -114,7 +115,7 @@ snapshot through IPFS for all the different data types. The compacted format.
 pub async fn download(mut relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) -> RgResult<()> {
     relay.state.set(NodeState::Downloading);
     
-
+    gauge!("redgold_download_bootstrap_pks", &relay.node_config.gauge_id()).set(bootstrap_pks.len() as f64);
     let mut perf_timer = PerfTimer::new();
 
     // TODO: Not this, also a maximum earliest lookback period.
@@ -194,8 +195,9 @@ pub async fn download(mut relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) 
     let new_txs = tx_results.into_iter().filter_map(|t| t.transaction)
     .collect::<Vec<_>>();
 
-    maybe_accept_new_transaction_if_no_conflicts(&relay, new_txs).await?;
+    // accept_new_transaction_resolve_conflicts(&relay, new_txs).await?;
 
+    run_sanity_check_all_time(&relay.ds, true, new_txs).await?;
 
     // Historical Observations -- todo: truncate time based on disk space, and/or truncate by live utxo set
 
@@ -249,7 +251,7 @@ async fn filter_known_hashes(relay: &Relay, hashes: &HashSet<Hash>) -> Result<Ve
     let mut missing_utxo_tx_hashes = vec![];
 
     for hash in hashes {
-        let tx = relay.ds.transaction_store.query_maybe_transaction(&hash).await?;
+        let tx = relay.ds.transaction_store.query_accepted_tx(&hash).await?;
         // TODO: Do we want to overwrite rejections or no?
         if tx.is_none() {
             missing_utxo_tx_hashes.push(hash.clone());

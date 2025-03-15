@@ -107,13 +107,14 @@ impl Node {
             node_config.clone().network != NetworkEnvironment::Main,
             node_config.env_data_folder().data_store_path()
         ).await?;
-        relay.ds.count_gauges().await?;
 
         relay.ds.check_consistency_apply_fixes().await?;
 
         migrations::apply_migrations(&relay).await
             .log_error()
             .add("Historical parity manual migration failed")?;
+
+        relay.ds.wal_checkpoint().await?;
 
         check_updated_multiparty_csv(&relay).await
             .add("Multiparty CSV update failed")
@@ -141,7 +142,8 @@ impl Node {
         let labels = [("executable_checksum_last_8".to_string(), last_8), id.get(0).cloned().expect("id")];
         gauge!("redgold_node_executable_checksum_last_8", &labels).set(1.0);
 
-        let all_time_sanity = run_sanity_check_all_time(&relay.ds, true).await?;
+        let all_time_sanity = run_sanity_check_all_time(&relay.ds, true, vec![]).await?;
+        relay.ds.count_gauges().await?;
 
         Ok(())
     }
