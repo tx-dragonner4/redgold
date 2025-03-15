@@ -397,7 +397,7 @@ impl Relay {
         info!("Relay initiating write transaction for {}", tx_hash);
         
         // Create a channel with a larger buffer to reduce chance of blocking
-        let (s, r) = flume::bounded(2);
+        let (s, r) = flume::unbounded();
         
         // Send the transaction to the writer
         self.tx_writer.sender.send_rg_err(

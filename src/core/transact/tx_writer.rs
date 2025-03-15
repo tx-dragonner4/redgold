@@ -157,7 +157,7 @@ impl TxWriter {
                 }
                 
                 // Only bubble up abort errors
-                result.bubble_abort()?.ok();
+                // result.bubble_abort()?.ok();
             }
             TxWriterMessage::Rollback(tws) => {
                 let tx_hash = tws.transaction.hash_hex();
@@ -181,7 +181,7 @@ impl TxWriter {
                 }
                 
                 // Only bubble up abort errors
-                result.bubble_abort()?.ok();
+                // result.bubble_abort()?.ok();
             }
         }
         Ok(())
@@ -192,10 +192,13 @@ impl TxWriter {
 #[async_trait]
 impl TryRecvForEach<TxWriterMessage> for TxWriter {
     async fn try_recv_for_each(&mut self, message: TxWriterMessage) -> RgResult<()> {
-        // info!("Tx writer received message: {:?}", message);
-        self.process_message(message).await
+        info!("Tx writer received message");
+        let result = self.process_message(message).await;
+        result
         .add("Tx writer try recv for each internal failure")
         .log_error()
-        .with_err_count("redgold_transaction_tx_writer_try_recv_for_each_error")
+        .with_err_count("redgold_transaction_tx_writer_try_recv_for_each_error").ok();
+        info!("Tx writer processed message");
+        Ok(())
     }
 }
