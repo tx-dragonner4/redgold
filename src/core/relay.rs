@@ -395,47 +395,43 @@ impl Relay {
     ) -> Result<(), ErrorInfo> {
         let tx_hash = transaction.hash_hex();
         info!("Relay initiating write transaction for {}", tx_hash);
-        
-        // Create a channel with a larger buffer to reduce chance of blocking
-        let (s, r) = flume::bounded(2);
-        
-        // Send the transaction to the writer
-        self.tx_writer.sender.send_rg_err(
-            TxWriterMessage::WriteTransaction(TransactionWithSender {
-                transaction: transaction.clone(),
-                sender: s,
-                time,
-                rejection_reason: rejection_reason.clone(),
-                update_utxo,
-            })
-        ).add("Failed to send write transaction request to TX writer channel")
-            .with_detail("tx_hash", tx_hash.clone())
-            .log_error()
-            .with_err_count("redgold_relay_tx_write")?;
 
-        
-        // Wait for response with a timeout
-        let timeout = self.node_config.default_timeout;
-        info!("Waiting for tx_writer response for {} with timeout {:?}", tx_hash, timeout);
-        
-        match tokio::time::timeout(timeout, r.recv_async_err()).await {
-            Ok(result) => {
-                match result {
-                    Ok(inner_result) => {
-                        info!("Received response for transaction {}: {:?}", tx_hash, inner_result.is_ok());
-                        inner_result
-                    },
-                    Err(e) => {
-                        error!("Channel error receiving response for transaction {}: {}", tx_hash, e.json_or());
-                        Err(e)
-                    }
+        let mut attempts = 0;
+        let mut err = "Channel retry error".to_error();
+
+        while attempts < 10 {
+            attempts += 1;
+            // Create a channel with a larger buffer to reduce chance of blocking
+            let (s, r) = flume::unbounded();
+
+            // Send the transaction to the writer
+            self.tx_writer.sender.send_rg_err(
+                TxWriterMessage::WriteTransaction(TransactionWithSender {
+                    transaction: transaction.clone(),
+                    sender: s,
+                    time,
+                    rejection_reason: rejection_reason.clone(),
+                    update_utxo,
+                })
+            ).add("Failed to send write transaction request to TX writer channel")
+                .with_detail("tx_hash", tx_hash.clone())
+                .log_error()
+                .with_err_count("redgold_relay_tx_write")?;
+
+            info!("Waiting for tx_writer response for {}", tx_hash);
+
+            let recv = r.recv_async_err().await;
+            match recv {
+                Ok(e) => {
+                    return e
                 }
-            },
-            Err(_) => {
-                error!("Timeout waiting for tx_writer response for transaction {}", tx_hash);
-                Err(error_message(ErrorCode::InternalChannelReceiveError, format!("Timeout waiting for tx_writer response for transaction {}", tx_hash)))
+                Err(e) => {
+                    error!("Relay Channel error on attempt {attempts} receiving tx_writer response for {}: {}", tx_hash, e.json_or());
+                    err = Err(e);
+                }
             }
         }
+        err
     }
     pub async fn rollback_transaction(
         &self,
@@ -609,6 +605,7 @@ use redgold_keys::address_external::ToEthereumAddress;
 use redgold_node_core::services::monero::MoneroSyncInteraction;
 use redgold_rpc_integ::eth::eth_wallet::EthWalletWrapper;
 use redgold_schema::errors::helpers::WithMetrics;
+use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::parties::PartyMetadata;
 use redgold_schema::party::address_event::AddressEvent;
 use redgold_schema::party::party_events::PartyEvents;

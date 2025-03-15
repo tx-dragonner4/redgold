@@ -38,13 +38,15 @@ pub enum TxWriterMessage {
 
 #[derive(Clone)]
 pub struct TxWriter {
-    relay: Relay
+    relay: Relay,
+    recent_messages: Vec<TxWriterMessage>
 }
 
 impl TxWriter {
     pub fn new(relay: &Relay) -> Self {
         Self {
-            relay: relay.clone()
+            relay: relay.clone(),
+            recent_messages: vec![],
         }
     }
 
@@ -153,11 +155,11 @@ impl TxWriter {
                     error!("Failed to send result for transaction {}: {}", tx_hash, e.json_or());
                     // Don't return here, continue processing
                 } else {
-                    info!("Tx writer sent result for {}", tx_hash);
+                    info!("Tx writer sent result for {} {}", tx_hash, send_result.json_or());
                 }
                 
                 // Only bubble up abort errors
-                result.bubble_abort()?.ok();
+                // result.bubble_abort()?.ok();
             }
             TxWriterMessage::Rollback(tws) => {
                 let tx_hash = tws.transaction.hash_hex();
@@ -181,7 +183,7 @@ impl TxWriter {
                 }
                 
                 // Only bubble up abort errors
-                result.bubble_abort()?.ok();
+                // result.bubble_abort()?.ok();
             }
         }
         Ok(())
@@ -192,10 +194,17 @@ impl TxWriter {
 #[async_trait]
 impl TryRecvForEach<TxWriterMessage> for TxWriter {
     async fn try_recv_for_each(&mut self, message: TxWriterMessage) -> RgResult<()> {
-        // info!("Tx writer received message: {:?}", message);
-        self.process_message(message).await
+        info!("Tx writer received message");
+        self.recent_messages.push(message.clone());
+        let result = self.process_message(message).await;
+        result
         .add("Tx writer try recv for each internal failure")
         .log_error()
-        .with_err_count("redgold_transaction_tx_writer_try_recv_for_each_error")
+        .with_err_count("redgold_transaction_tx_writer_try_recv_for_each_error").ok();
+        info!("Tx writer processed message");
+        if self.recent_messages.len() > 100 {
+            self.recent_messages.remove(0);
+        }
+        Ok(())
     }
 }

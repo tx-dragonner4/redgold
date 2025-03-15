@@ -21,6 +21,7 @@
         "data_request.FullUtxoInfo",
         "structs.Pagination",
         "transact.EnrichedTransaction",
+        "message.NetworkStatus",
         "message.Request.request",
         "message.Response.response",
         "external.ExternalAddressEvent.event",

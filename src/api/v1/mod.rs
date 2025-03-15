@@ -28,6 +28,7 @@ use tokio::sync::Mutex;
 use warp::reply::Json;
 use warp::{Filter, Rejection};
 use warp::ws::{Message, WebSocket};
+use redgold_crawler_native::coinbase_ws::CoinbaseWsTicker;
 use redgold_schema::errors::into_error::ToErrorInfo;
 use redgold_schema::external::ExternalAddressEvent;
 use redgold_schema::helpers::easy_json::{EasyJson, EasyJsonDeser};
@@ -36,6 +37,7 @@ use redgold_schema::message::event_notify::Event;
 use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::transact::{EnrichedTransaction, TransactionStatus};
 use crate::core::transact::tx_writer::TxWriterMessage;
+use crate::util;
 
 #[derive(Clone)]
 pub struct ApiData {
@@ -376,6 +378,18 @@ pub async fn send_ws_event_notify(
     send_ws_event(ws_tx, req, binary).await
 }
 
+pub async fn send_ticker(
+    ticker: Arc<CoinbaseWsTicker>,
+    ws_tx: &mut SplitSink<WebSocket, Message>,
+) -> RgResult<()> {
+    let ticker_val = ticker
+        .latest_price_times();
+    let mut prices = message::Prices::default();
+    prices.prices = ticker_val.clone();
+    send_ws_event_notify(ws_tx, Event::PriceTime(prices), true).await?;
+    Ok(())
+}
+
 pub async fn handle_connection_inner(
     ws: WebSocket,
     api: ApiData,
@@ -387,6 +401,7 @@ pub async fn handle_connection_inner(
     let mut ticker_watch = ticker.receiver.clone();
     let mut sub_last: Option<Subscribe> = None;
     let mut all_sub_addrs: HashSet<Address> = HashSet::new();
+    send_ticker(ticker.clone(), &mut ws_tx).await?;
 
     loop {
         tokio::select! {
@@ -394,6 +409,7 @@ pub async fn handle_connection_inner(
                 let msg = msg.error_info("Message")?;
                 let msg = decode_message(msg)?;
                 if let Some(sub) = msg.subscribe.as_ref() {
+                    let started_time = util::current_time_millis();
                     all_sub_addrs.clear();
                     for s in sub.public_keys.iter() {
                         all_sub_addrs.extend(s.to_all_addresses_for_network(&api.relay.node_config.network)?);
@@ -408,11 +424,7 @@ pub async fn handle_connection_inner(
                 }
             }
             Ok(_) = ticker_watch.changed() => {
-                let ticker_val = ticker
-                .latest_price_times();
-                let mut prices = message::Prices::default();
-                prices.prices = ticker_val.clone();
-                send_ws_event_notify(&mut ws_tx, Event::PriceTime(prices), true).await?;
+                send_ticker(ticker.clone(), &mut ws_tx).await?;
             }
             Some(tx_writing) = transactions.next() => {
                 match tx_writing {

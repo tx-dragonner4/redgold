@@ -16,7 +16,7 @@ use web_sys::{self, js_sys, ErrorEvent, MessageEvent, WebSocket};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use js_sys::{Array, Uint8Array};
-
+use redgold_schema::message::event_notify::Event;
 use crate::dependencies::gui_depends::GuiDepends;
 use crate::dependencies::wasm_gui_depends::WasmGuiDepends;
 
@@ -67,6 +67,9 @@ pub fn handle_message_received(req: Request) {
                 }
                 message::event_notify::Event::PriceTime(prices) => {
                     // info!("Received prices: {}", prices.json_or());
+                }
+                Event::Status(ns) => {
+                    info!("Received status: {}", ns.json_or());
                 }
             }
         }

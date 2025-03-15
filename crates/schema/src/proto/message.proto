@@ -11,6 +11,7 @@ message Subscribe {
   optional bool is_ui = 1;
   repeated structs.PublicKey public_keys = 2;
   repeated structs.Address addresses = 3;
+  optional int64 send_time = 4;
 }
 
 message PriceTimeV2 {
@@ -25,11 +26,17 @@ message Prices {
   repeated PriceTimeV2 prices = 1;
 }
 
+message NetworkStatus {
+  int64 latency = 1;
+  repeated structs.NodeMetadata nodes = 2;
+}
+
 message EventNotify {
   oneof event {
     transact.EnrichedTransaction transaction = 1;
     structs.AddressInfo address_info = 2;
     Prices price_time = 3;
+    NetworkStatus status = 4;
   }
 }
 

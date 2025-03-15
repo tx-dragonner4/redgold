@@ -476,16 +476,7 @@ pub async fn resolve_transaction(tx: &Transaction, relay: Relay
             let relay = relay.clone();
             let peers_clone = peers.clone();
             let signable_hash = tx.signable_hash().clone();
-            async move {
-                let jh = tokio::spawn(resolve_input(input_clone, relay, peers_clone, signable_hash, true, time)).await;
-                match jh {
-                    Ok(e) => { e }
-                    Err(e) => {
-                        error!("Panic or abort detected in resolve_input: {:?}", e);
-                        Err(ErrorInfo::error_info("Resolver panic detected explicitly"))
-                    }
-                }
-            }
+            resolve_input(input_clone, relay, peers_clone, signable_hash, true, time)
         }).collect_vec();
     info!("Spawned resolver futures");
     let vec1 = future::join_all(resolve_futures).await;
