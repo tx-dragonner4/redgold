@@ -55,7 +55,11 @@ pub struct TransactionCollection {
 
 impl TransactionCollection {
     pub fn new(txs: Vec<Transaction>, genesis: Hash) -> Self {
-        let tx_map = txs.into_iter().map(|tx| (tx.hash_or(), tx.clone())).collect::<HashMap<_, _>>();
+        let tx_map = txs.into_iter()
+            .group_by(|tx| tx.hash_or())
+            .into_iter()
+            .flat_map(|(h, mut group)| group.next().map(|g| (h,g)))
+            .collect::<HashMap<_, _>>();
         let mut utxo_to_child = HashMap::new();
         for (_h, tx) in tx_map.iter() {
             for input in tx.inputs.iter() {

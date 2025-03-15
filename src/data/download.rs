@@ -192,7 +192,10 @@ pub async fn download(mut relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) 
     gauge!("redgold_download_tx_missing_hashes", &relay.node_config.gauge_id()).set(missing_historical_tx_hashes.len() as f64);
 
     let tx_results = noop_batch_resolve_txs(&relay, missing_historical_tx_hashes, &bootstrap_pks).await?;
-    let new_txs = tx_results.into_iter().filter_map(|t| t.transaction)
+    let new_txs = tx_results.into_iter()
+        .group_by(|t| t.calculate_hash())
+        .into_iter()
+        .flat_map(|(h, mut g)| g.next())
     .collect::<Vec<_>>();
 
     // accept_new_transaction_resolve_conflicts(&relay, new_txs).await?;
@@ -340,9 +343,9 @@ batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<
     Ok(())
 }
 
-async fn noop_batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>) -> RgResult<Vec<TransactionEntry>> {
+async fn noop_batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>) -> RgResult<HashSet<Transaction>> {
 
-    let mut results = vec![];
+    let mut results = HashSet::new();
     let mut still_missing = missing_hashes.clone();
 
     while !still_missing.is_empty() {
@@ -355,7 +358,7 @@ async fn noop_batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootst
                         if let Some(txa) = tx.transaction.as_ref() {
                             let hash = txa.hash_or();
                             still_missing.retain(|h| { h != &hash });
-                            results.push(tx);
+                            results.insert(txa.clone());
                             // if is_observation {
                             //     relay.ds.observation.insert_observation_and_edges(txa).await?;
                             // } else {
