@@ -11,7 +11,7 @@ use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::observability::errors::Loggable;
 use redgold_schema::structs::{ErrorInfo, State, Transaction, ValidationLiveness, ValidationType};
 use redgold_schema::{RgResult, SafeOption};
-use tracing::info;
+use tracing::{info, error};
 use crate::sanity::stateful_sanity::{apply_rollback, rollback_dry_run};
 
 #[derive(Clone, Debug)]
@@ -134,28 +134,57 @@ impl TxWriter {
         counter!("redgold_transaction_tx_writer_process_message").increment(1);
         match message {
             TxWriterMessage::WriteTransaction(tws) => {
-                let result = self.write_transaction(&tws).await
-                    .with_detail("tx_hash", tws.transaction.hash_hex())
+                let tx_hash = tws.transaction.hash_hex();
+                info!("Tx writer processing transaction {}", tx_hash);
+                
+                // Capture the result and ensure we always send a response
+                let write_result = self.write_transaction(&tws).await;
+                let result = write_result
+                    .add("Tx writer internal failure")
+                    .with_detail("tx_hash", tx_hash.clone())
                     .with_detail("tx", tws.transaction.json_or())
                     .with_detail("rejection", tws.rejection_reason.json_or())
                     .log_error()
                     .with_err_count("redgold_transaction_tx_writer_write_transaction_error");
-                info!("Tx writer sending result finished for {}", tws.transaction.hash_hex());
-                tws.sender.send_rg_err(result.clone())?;
-                result.bubble_abort()?
+                
+                // Always send a response, even if it's an error
+                let send_result = tws.sender.send_rg_err(result.clone());
+                if let Err(e) = send_result {
+                    error!("Failed to send result for transaction {}: {}", tx_hash, e.json_or());
+                    // Don't return here, continue processing
+                } else {
+                    info!("Tx writer sent result for {}", tx_hash);
+                }
+                
+                // Only bubble up abort errors
+                result.bubble_abort()?.ok();
             }
             TxWriterMessage::Rollback(tws) => {
+                let tx_hash = tws.transaction.hash_hex();
+                info!("Tx writer processing rollback for transaction {}", tx_hash);
+                
+                // Capture the result and ensure we always send a response
                 let result = self.rollback_transaction(&tws).await
-                    .with_detail("tx_hash", tws.transaction.hash_hex())
+                    .with_detail("tx_hash", tx_hash.clone())
                     .with_detail("tx", tws.transaction.json_or())
                     .with_detail("rejection", tws.reason.json_or())
                     .log_error()
                     .with_err_count("redgold_transaction_tx_writer_rollback_transaction_error");
-                info!("Tx writer sending result finished for {}", tws.transaction.hash_hex());
-                tws.sender.send_rg_err(result.clone())?;
-                result.bubble_abort()?
+                
+                // Always send a response, even if it's an error
+                let send_result = tws.sender.send_rg_err(result.clone());
+                if let Err(e) = send_result {
+                    error!("Failed to send rollback result for transaction {}: {}", tx_hash, e.json_or());
+                    // Don't return here, continue processing
+                } else {
+                    info!("Tx writer sent rollback result for {}", tx_hash);
+                }
+                
+                // Only bubble up abort errors
+                result.bubble_abort()?.ok();
             }
         }
+        Ok(())
     }
 
 }
@@ -165,5 +194,8 @@ impl TryRecvForEach<TxWriterMessage> for TxWriter {
     async fn try_recv_for_each(&mut self, message: TxWriterMessage) -> RgResult<()> {
         // info!("Tx writer received message: {:?}", message);
         self.process_message(message).await
+        .add("Tx writer try recv for each internal failure")
+        .log_error()
+        .with_err_count("redgold_transaction_tx_writer_try_recv_for_each_error")
     }
 }

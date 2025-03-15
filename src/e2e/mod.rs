@@ -13,7 +13,7 @@ use redgold_common::flume_send_help::{RecvAsyncErrorInfo, SendErrorInfo};
 use redgold_data::data_store::DataStore;
 use redgold_keys::transaction_support::TransactionSupport;
 use redgold_keys::KeyPair;
-use redgold_schema::structs::{Address, CurrencyAmount, ErrorInfo, NetworkEnvironment, SubmitTransactionRequest, Transaction};
+use redgold_schema::structs::{Address, CurrencyAmount, ErrorInfo, NetworkEnvironment, State, SubmitTransactionRequest, Transaction};
 use redgold_schema::{RgResult, SafeOption};
 use tokio_stream::wrappers::IntervalStream;
 use tokio_stream::StreamExt;
@@ -144,7 +144,7 @@ use redgold_keys::word_pass_support::WordsPassNodeConfig;
 use redgold_schema::conf::node_config::NodeConfig;
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
 use redgold_schema::keys::words_pass::WordsPass;
-use redgold_schema::proto_serde::ProtoHashable;
+use redgold_schema::proto_serde::{ProtoHashable, ProtoSerde};
 use crate::core::resolver::resolve_transaction_hash;
 
 impl LiveE2E {
@@ -357,11 +357,26 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
             match res {
                 Ok(response) => {
                     c.num_success += 1;
-                    // info!("Live E2E request success");
-                    counter!("redgold.e2e.success").increment(1);
-                    if let Some(q) = response.query_transaction_response {
-                        gauge!("redgold.e2e.num_peers").set(q.observation_proofs.len() as f64);
+                    counter!("redgold_e2e_success").increment(1);
+                    if let Some(q) = &response.query_transaction_response {
+                        gauge!("redgold_e2e_num_peers").set(q.observation_proofs.len() as f64);
                     }
+                    let uniques = &response.unique_by_state()?;
+                    let pks = uniques.into_iter().filter(|(_, s)| *s == (State::Accepted as i32))
+                    .map(|(pk, _)| *pk).collect_vec();
+                    // info!("Live E2E accepted pks: {:?}", pks);
+                    let seed_pks = c.relay.node_config.seeds_now_pk();
+                    
+                    // Create a set of accepted public keys for quick lookup
+                    let accepted_pks: HashSet<_> = pks.iter().cloned().collect();
+                    
+                    // Set gauge metrics for each seed public key
+                    for pk in seed_pks.iter() {
+                        let pk_hex = pk.hex();
+                        let is_accepted = accepted_pks.contains(&pk) as i32;
+                        gauge!("redgold_e2e_seed_accepted", "public_key" => pk_hex).set(is_accepted as f64);
+                    }
+
                 }
                 Err(e) => {
                     counter!("redgold.e2e.failure").increment(1);
