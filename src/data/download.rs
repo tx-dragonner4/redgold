@@ -89,8 +89,7 @@ pub async fn maybe_accept_new_transaction_if_no_conflicts(relay: &Relay, txs: Ve
     for tx in sorted_txs {
         // Check if transaction has conflicts.
         // Sanity check to make sure we're not accepting a known tx.
-        let valid = true;
-        let maybe = relay.ds.transaction_store.query_maybe_transaction(&tx.hash_or()).await?;
+        let maybe = relay.ds.transaction_store.query_accepted_tx(&tx.hash_or()).await?;
         if maybe.is_none() {
             if tx.no_conflicts(&relay.ds).await? {
                 relay.ds.accept_transaction(&tx, *(tx.time()?), None, true).await?;
@@ -250,7 +249,7 @@ pub async fn download(mut relay: Relay, bootstrap_pks: Vec<structs::PublicKey>) 
     Ok(())
 }
 
-async fn filter_known_hashes(relay: &Relay, hashes: &HashSet<Hash>) -> Result<Vec<Hash>, ErrorInfo> {
+pub async fn filter_known_hashes(relay: &Relay, hashes: &HashSet<Hash>) -> Result<Vec<Hash>, ErrorInfo> {
     let mut missing_utxo_tx_hashes = vec![];
 
     for hash in hashes {
@@ -263,7 +262,7 @@ async fn filter_known_hashes(relay: &Relay, hashes: &HashSet<Hash>) -> Result<Ve
     Ok(missing_utxo_tx_hashes)
 }
 
-async fn filter_known_utxo_ids(relay: &Relay, utxo_ids: &HashSet<UtxoId>) -> Result<Vec<UtxoId>, ErrorInfo> {
+pub async fn filter_known_utxo_ids(relay: &Relay, utxo_ids: &HashSet<UtxoId>) -> Result<Vec<UtxoId>, ErrorInfo> {
     let mut missing_utxo_ids = vec![];
 
     for utxo_id in utxo_ids {
@@ -343,7 +342,7 @@ batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<
     Ok(())
 }
 
-async fn noop_batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>) -> RgResult<HashSet<Transaction>> {
+pub async fn noop_batch_resolve_txs(relay: &Relay, missing_hashes: Vec<Hash>, bootstrap_pks: &Vec<PublicKey>) -> RgResult<HashSet<Transaction>> {
 
     let mut results = HashSet::new();
     let mut still_missing = missing_hashes.clone();

@@ -5,7 +5,7 @@ use metrics::gauge;
 use redgold_common::{fs::local_fs_traverse::ListDir, log::init_logger_once};
 use redgold_data::data_store::DataStore;
 use redgold_schema::{error_info, helpers::{easy_json::EasyJson, with_metadata_hashable::WithMetadataHashable}, structs::{Transaction, UtxoEntry, UtxoId}, util::{timers::PerfTimer, times::current_time_millis}, utxo_entry, RgResult};
-use tracing::info;
+use tracing::{error, info};
 use redgold_schema::structs::{Address, Hash};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -92,7 +92,16 @@ impl TransactionCollection {
                 for output in tx.output_utxo_ids() {
                     if let Some(children) = self.utxo_to_child.get(&output) {
                         for child in children.iter() {
-                            hashes_to_explore.push(child.hash_or());
+                            let hash = child.hash_or();
+                            if hashes.contains(&hash) {
+                                error!("Already traversed hash detected in transaction graph {}", hash.hex());
+                                continue
+                            }
+                            if hashes_to_explore.contains(&hash) {
+                                error!("Already in queue detected in transaction graph {}", hash.hex());
+                                continue
+                            }
+                            hashes_to_explore.push(hash);
                         }
                     }
                 }
