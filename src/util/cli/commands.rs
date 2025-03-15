@@ -839,6 +839,7 @@ pub async fn cold_mix(c: ColdWordMixer, nc: &NodeConfig) -> RgResult<()> {
     let delta_seconds = ((end - start) as f64) / 1000.0;
     tracing::info!("Argon2d took {} seconds", delta_seconds.clone());
     println!("{}", w.words);
+    println!("{}", w.metadata().unwrap().eth_44h_60h_0h_0_0_address);
     Ok(())
 }
 

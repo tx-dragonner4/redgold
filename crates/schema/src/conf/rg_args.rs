@@ -196,7 +196,7 @@ pub enum RgTopLevelSubcommand {
     // DebugCanary(DebugCanary),
     Deploy(Deploy),
     // TODO: Re-enable this with argon2d and salt
-    ColdMix(ColdWordMixer),
+    Mix(ColdWordMixer),
     GenerateRandomWords(GenerateRandomWords),
     Send(WalletSend),
     Address(WalletAddress),

@@ -83,7 +83,7 @@ async fn load_configs() -> (Box<NodeConfig>, bool) {
                 cli_stake(s, &nc).await.unwrap();
             }
 
-            RgTopLevelSubcommand::ColdMix(c) => {
+            RgTopLevelSubcommand::Mix(c) => {
                 commands::cold_mix(c, &nc).await.unwrap();
             }
             _ => {}

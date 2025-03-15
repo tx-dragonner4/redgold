@@ -8,7 +8,7 @@ use redgold_common_no_wasm::stream_handlers::IntervalFold;
 use redgold_schema::observability::errors::{EnhanceErrorInfo, Loggable};
 use redgold_schema::party::party_events::PartyEvents;
 use redgold_schema::party::party_internal_data::PartyInternalData;
-use redgold_schema::structs::{NetworkEnvironment, PublicKey, SupportedCurrency};
+use redgold_schema::structs::{NetworkEnvironment, PublicKey};
 use redgold_schema::{message, RgResult};
 use std::collections::{HashMap, HashSet};
 use itertools::Itertools;
@@ -50,16 +50,6 @@ impl<T> PartyWatcher<T> where T: ExternalNetworkResources + Send {
         let mut party_metadata = self.relay.ds.config_store
             .get_json::<PartyMetadata>("party_metadata").await?
             .unwrap_or(Default::default());
-
-        // Add Ethereum addresses to EthDaq tracking
-        for instance in party_metadata.instances.iter() {
-            if instance.currency() == SupportedCurrency::Ethereum {
-                if let Some(addr) = &instance.address {
-                    let eth_addr_str = addr.render_string()?;
-                    self.relay.eth_daq.add_address_and_backfill_historical(eth_addr_str.clone()).await.log_error().bubble_abort()?.ok();
-                }
-            }
-        }
 
         {
             let mut res = self.relay.new_multisig_metadata.lock().await;
