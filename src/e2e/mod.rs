@@ -167,6 +167,7 @@ impl LiveE2E {
         let map = Self::live_e2e_address_kps(
             &self.relay.node_config.words(), &self.relay.node_config.network
         )?;
+        let threshold = (self.relay.node_config.seeds_now_pk().len() / 2);
 
         let spendable_utxos_orig = Self::get_spendable_utxos(&self.relay.ds, map.clone()).await?;
         let mut spendable_utxos = vec![];
@@ -174,17 +175,25 @@ impl LiveE2E {
             if let Some(utxo) = s.utxo_entry.utxo_id.as_ref() {
                 if let Some(h) = utxo.transaction_hash.as_ref() {
                     let resolved = resolve_transaction_hash(&self.relay, &h, Some(utxo.output_index)).await?;
-                    if resolved.peer_valid_index.len() >= (self.relay.node_config.seeds_now_pk().len() / 2) {
+
+                    if resolved.peer_valid_index.len() >= threshold {
                         spendable_utxos.push(s.clone());
                         info!("Spendable UTXO found for LiveE2E: {}", utxo.json_or());
                     } else {
-                        error!("UTXO not valid for LiveE2E: {} {}", utxo.json_or(), resolved.json_or());
+                        let num_valid = resolved.peer_valid_index.len();
+                        let num_invalid = resolved.peer_invalid_index.len();
+                        let num_err = resolved.peer_errors.len();
+                        let qry = resolved.success_peer_queries.len();
+                        error!("Live E2E insufficient peer proof for UTXO start \
+                        num_valid:{num_valid}, num_invalid:{num_invalid} num_err {num_err} qry: {qry} \
+                          threshold {threshold} \
+                        {} {}", utxo.json_or(), resolved.json_or());
                     }
                 }
             }
         }
         if spendable_utxos.is_empty() {
-            error!("No spendable UTXOs for LiveE2E");
+            // error!("No spendable UTXOs for LiveE2E");
             return Ok(None);
         }
 
