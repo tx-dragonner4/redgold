@@ -15,7 +15,7 @@ use redgold_schema::explorer::DetailedAddress;
 use redgold_schema::party::search_events::PartyEventSearch;
 use redgold_schema::proto_serde::ProtoSerde;
 use redgold_schema::structs::{Address, CurrencyAmount, Hash, SupportedCurrency};
-use redgold_schema::message::{event_notify, EventNotify, Request, Response, Subscribe};
+use redgold_schema::message::{event_notify, EventNotify, Prices, Request, Response, Subscribe};
 use redgold_schema::{message, ErrorInfoContext, RgResult, SafeOption};
 use serde::{Deserialize, Serialize};
 use sha3::digest::generic_array::functional::FunctionalSequence;
@@ -381,13 +381,17 @@ pub async fn send_ws_event_notify(
 pub async fn send_ticker(
     ticker: Arc<CoinbaseWsTicker>,
     ws_tx: &mut SplitSink<WebSocket, Message>,
-) -> RgResult<()> {
+    prev_prices: Option<&Prices>,
+) -> RgResult<Prices> {
     let ticker_val = ticker
         .latest_price_times();
     let mut prices = message::Prices::default();
     prices.prices = ticker_val.clone();
-    send_ws_event_notify(ws_tx, Event::PriceTime(prices), true).await?;
-    Ok(())
+    if prev_prices == Some(&prices) {
+        return Ok(prices);
+    }
+    send_ws_event_notify(ws_tx, Event::PriceTime(prices.clone()), true).await?;
+    Ok(prices)
 }
 
 pub async fn handle_connection_inner(
@@ -396,12 +400,13 @@ pub async fn handle_connection_inner(
 ) -> RgResult<()> {
     let (mut ws_tx, mut ws_rx) = ws.split();
     let ticker = api.relay.coinbase_ticker.read();
+    let mut prev_prices: Option<Prices> = None;
     let receiver = api.relay.tx_writer.receiver.clone();
     let mut transactions = receiver.stream();
     let mut ticker_watch = ticker.receiver.clone();
     let mut sub_last: Option<Subscribe> = None;
     let mut all_sub_addrs: HashSet<Address> = HashSet::new();
-    send_ticker(ticker.clone(), &mut ws_tx).await?;
+    send_ticker(ticker.clone(), &mut ws_tx, None).await?;
 
     loop {
         tokio::select! {
@@ -424,7 +429,9 @@ pub async fn handle_connection_inner(
                 }
             }
             Ok(_) = ticker_watch.changed() => {
-                send_ticker(ticker.clone(), &mut ws_tx).await?;
+
+                let prices = send_ticker(ticker.clone(), &mut ws_tx, prev_prices.as_ref()).await?;
+                prev_prices = Some(prices);
             }
             Some(tx_writing) = transactions.next() => {
                 match tx_writing {
