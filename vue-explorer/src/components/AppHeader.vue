@@ -11,9 +11,9 @@
       <WebsiteDropdown :isExplorerRoute="isExplorerRoute" />
       
       <!-- Identity and Account Dropdowns - Hidden on root route -->
-      <div class="identity-account-container" v-if="!isRootRoute">
-        <IdentityAccountDropdowns />
-      </div>
+      <!-- <div class="identity-account-container" v-if="!isRootRoute"> -->
+        <!-- <IdentityAccountDropdowns /> -->
+      <!-- </div> -->
     </div>
     
     <div class="header-buttons">
@@ -48,7 +48,7 @@ import WebsiteDropdown from './header/WebsiteDropdown.vue';
 import WalletConnection from './header/WalletConnection.vue';
 import WalletStatus from './header/WalletStatus.vue';
 import NetworkStatus from './header/NetworkStatus.vue';
-import IdentityAccountDropdowns from './header/IdentityAccountDropdowns.vue';
+// import IdentityAccountDropdowns from './header/IdentityAccountDropdowns.vue';
 import ExplorerElements from './header/ExplorerElements.vue';
 
 export default defineComponent({
@@ -59,7 +59,7 @@ export default defineComponent({
     WalletConnection,
     WalletStatus,
     NetworkStatus,
-    IdentityAccountDropdowns,
+    // IdentityAccountDropdowns,
     ExplorerElements
   },
   setup() {

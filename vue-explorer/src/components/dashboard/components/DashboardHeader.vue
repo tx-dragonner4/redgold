@@ -21,7 +21,7 @@
 </template>
 
 <script>
-import { defineComponent, ref, computed } from 'vue';
+import { defineComponent, ref, computed, onMounted, onUnmounted } from 'vue';
 import { useStore } from 'vuex';
 import { formatCurrencyAbbreviated } from '../../../utils/app-utils.js';
 
@@ -32,12 +32,27 @@ export default defineComponent({
     const store = useStore();
     
     // Get wallet balance from store
-    const walletBalance = computed(() => store.getters.getWalletBalance);
+    const walletBalance = computed(() => store.getters.getWalletBalance * 100);
     const currency = ref('USD');
 
+    // Get wallet address from store
+    const walletAddress = computed(() => store.getters.getWalletAddress);
+
+    // Function to handle refresh button click
     const refreshDashboard = () => {
+      // Just trigger websocket subscribe to get real-time balance updates
+      if (window.jsWebSocketClient) {
+        window.jsWebSocketClient.updateWithConfigAndWalletAddress();
+      }
       emit('refresh');
     };
+
+    onMounted(() => {
+      // Trigger websocket subscribe to get real-time balance updates
+      if (window.jsWebSocketClient) {
+        window.jsWebSocketClient.updateWithConfigAndWalletAddress();
+      }
+    });
 
     return {
       refreshDashboard,
@@ -51,7 +66,9 @@ export default defineComponent({
 
 <style scoped>
 .dashboard-header {
-  margin-bottom: 1rem;
+  /* margin-bottom: 1rem; */
+  margin-bottom: -20px;
+  margin-top: -20px;
 }
 
 .refresh-btn {
@@ -72,12 +89,15 @@ export default defineComponent({
   text-transform: uppercase;
   letter-spacing: 0.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .wallet-balance-container {
+  /* padding-left: 50px; */
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 5px;
 }
 
 .wallet-balance-amount {

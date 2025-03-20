@@ -1,44 +1,23 @@
 use log::{debug, error, info, warn};
 use redgold_schema::{ErrorInfoContext, RgResult};
-use redgold_schema::structs::{Address, AddressType, CurrencyAmount, PublicKey, Transaction, SupportedCurrency};
+use redgold_schema::structs::{Address, AddressType, CurrencyAmount, PublicKey, Transaction, SupportedCurrency, NetworkEnvironment};
+use redgold_schema::bytes_data;
 use redgold_schema::util::lang_util::JsonCombineResult;
 use redgold_schema::helpers::easy_json::{EasyJson, json_from};
 use web_sys::wasm_bindgen;
 use wasm_bindgen::prelude::*;
+use crate::dependencies::wasm_gui_depends::WasmGuiDepends;
+use crate::dependencies::gui_depends::{GuiDepends, TransactionSignInfo};
+use crate::wasm_bindings::wasm_bind_common::JsValueExt;
+use crate::components::tx_progress::PreparedTransaction;
 
 #[wasm_bindgen]
-pub fn validate_address(address_str: &str) -> bool {
+pub fn validate_address(address_str: JsValue) -> wasm_bindgen::JsValue {
+    let address_str = address_str.as_string().unwrap();
     debug!("Validating address: {}", address_str);
     
-    // For now, just return true for any address
-    // In a real implementation, we would validate the address
-    true
-}
-
-#[wasm_bindgen]
-pub fn prepare_transaction(
-    recipient_address: &str,
-    amount: f64,
-    fee: f64,
-    sender_address: Option<String>,
-) -> wasm_bindgen::JsValue {
-    debug!("Preparing transaction: recipient={}, amount={}, fee={}", recipient_address, amount, fee);
-    
-    // For now, we'll just return a mock transaction
-    let tx = Transaction::default();
-    
-    // Convert to JSON
-    match tx.json() {
-        Ok(json) => {
-            debug!("Transaction prepared successfully");
-            wasm_bindgen::JsValue::from_str(&json)
-        }
-        Err(e) => {
-            let error_msg = format!("Failed to serialize transaction: {:?}", e);
-            error!("{}", error_msg);
-            wasm_bindgen::JsValue::from_str(&format!("{{\"error\": \"{}\"}}", error_msg))
-        }
-    }
+    let depends = WasmGuiDepends::new();
+    depends.parse_address(address_str).json_or_combine().to_js()
 }
 
 #[wasm_bindgen]
@@ -100,7 +79,7 @@ pub fn get_transaction_fee_presets() -> wasm_bindgen::JsValue {
     debug!("Getting transaction fee presets");
     
     // Define fee presets as a simple JSON string
-    let fee_presets = r#"{"low": 0.001, "medium": 0.005, "high": 0.01}"#;
+    let fee_presets = r#"{"zero": 0.0, "low": 0.0001, "medium": 0.001}"#;
     
     // Return the JSON string
     wasm_bindgen::JsValue::from_str(fee_presets)

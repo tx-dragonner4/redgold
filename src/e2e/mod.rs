@@ -21,7 +21,7 @@ use tokio_stream::StreamExt;
 pub mod tx_gen;
 pub mod tx_submit;
 pub mod alert;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::observability::errors::Loggable;
@@ -366,10 +366,10 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
                     .map(|(pk, _)| *pk).collect_vec();
                     // info!("Live E2E accepted pks: {:?}", pks);
                     let seed_pks = c.relay.node_config.seeds_now_pk();
-                    
+
                     // Create a set of accepted public keys for quick lookup
                     let accepted_pks: HashSet<_> = pks.iter().cloned().collect();
-                    
+
                     // Set gauge metrics for each seed public key
                     for pk in seed_pks.iter() {
                         let pk_hex = pk.hex();
@@ -379,7 +379,7 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
 
                 }
                 Err(e) => {
-                    counter!("redgold.e2e.failure").increment(1);
+                    counter!("redgold_e2e_failure").increment(1);
                     let failure_msg = serde_json::to_string(&e).unwrap_or("ser failure".to_string());
                     error!("Live E2E failure: {}", failure_msg.clone());
                     let query_result = c.relay.ds.transaction_store

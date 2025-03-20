@@ -8,7 +8,7 @@ use flume::{Receiver, Sender};
 use futures::future::join_all;
 use rand::Rng;
 use redgold_common::external_resources::ExternalNetworkResources;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_gui::components::balance_table::queryable_balances;
 use redgold_gui::components::tx_progress::PreparedTransaction;
 use redgold_gui::dependencies::gui_depends::{GuiDepends, TransactionSignInfo};

@@ -17,6 +17,41 @@ class RustWebSocketClient {
   }
 
   /**
+   * Try to get wallet balance with retries
+   * @param {string} walletAddress - The wallet address to get balance for
+   * @param {string} context - Context string for logging
+   * @returns {Promise<void>}
+   */
+  async tryGetBalanceWithRetry(walletAddress, context = '') {
+    let retryCount = 0;
+    const maxRetries = 50; // 5 seconds total (50 * 100ms)
+    
+    const tryGetBalance = () => {
+      if (window.redgoldWasm && window.redgoldWasm.get_data_state_balance_for_address) {
+        try {
+          const balanceRdg = window.redgoldWasm.get_data_state_balance_for_address(walletAddress);
+          if (balanceRdg !== undefined) {
+            const balanceUsd = parseFloat(balanceRdg) * 100;
+            store.commit('setWalletBalance', balanceUsd);
+          }
+        } catch (error) {
+          console.error('Error getting wallet balance:', error);
+        }
+      } else {
+        // If WASM function not available yet, retry after a short delay
+        if (retryCount < maxRetries) {
+          console.log(`WASM balance function not available yet${context ? ' in ' + context : ''}, retrying... (${retryCount + 1}/${maxRetries})`);
+          retryCount++;
+          setTimeout(tryGetBalance, 100);
+        } else {
+          console.error(`Max retries reached waiting for WASM balance function${context ? ' in ' + context : ''}`);
+        }
+      }
+    };
+    tryGetBalance();
+  }
+
+  /**
    * Initialize the WebSocket client
    * This should be called after the WASM module is loaded
    */
@@ -27,9 +62,9 @@ class RustWebSocketClient {
     }
 
     // Check if the required WebSocket functions are available
-    if (!window.redgoldWasm.ws_connect || 
-        !window.redgoldWasm.ws_disconnect || 
-        !window.redgoldWasm.ws_send || 
+    if (!window.redgoldWasm.ws_connect ||
+        !window.redgoldWasm.ws_disconnect ||
+        !window.redgoldWasm.ws_send ||
         !window.redgoldWasm.ws_is_connected) {
       console.error('WebSocket functions not available in WASM module');
       return false;
@@ -169,7 +204,6 @@ class RustWebSocketClient {
    * Handle WebSocket open event
    */
   handleOpen() {
-    console.log('WebSocket connection established');
     this.isConnected = true;
     this.reconnectAttempts = 0;
     
@@ -187,26 +221,23 @@ class RustWebSocketClient {
     setTimeout(() => {
       // Send subscribe message if there's a pending one
       if (this.pendingSubscribe) {
-        console.log('Sending pending subscribe message after connection established');
         this.sendSubscribeMessage();
         this.pendingSubscribe = false;
       }
       
       // Check if wallet is initialized and connected
       if (store && store.getters.isWalletInitialized) {
-        console.log('Wallet is initialized, checking if we need to send subscribe message');
         // If wallet is connected or config has saved addresses, send subscribe message
         const configData = store.getters.getConfigData;
         const walletAddress = store.getters.getWalletAddress;
         
         if (walletAddress || (configData && configData.local && configData.local.saved_addresses && configData.local.saved_addresses.length > 0)) {
-          console.log('Wallet address or saved addresses available, sending subscribe message');
           this.sendSubscribeMessage();
-        } else {
-          console.log('No wallet address or saved addresses available, skipping subscribe message');
+          
+          // Update balance immediately after connecting
+          this.tryGetBalanceWithRetry(walletAddress, 'handleOpen');
         }
       } else {
-        console.log('Wallet not initialized yet, will send subscribe message when wallet is initialized');
         // Set flag to check again when wallet is initialized
         this.pendingSubscribe = true;
       }
@@ -225,13 +256,11 @@ class RustWebSocketClient {
     
     // Check if WebSocket is connected before attempting to send
     if (!window.redgoldWasm.ws_is_connected || !window.redgoldWasm.ws_is_connected()) {
-      console.warn('Cannot send subscribe message: WebSocket is not connected');
       this.pendingSubscribe = true; // Set flag to send message when connected
       
       // Retry after a delay to ensure connection is fully established
       setTimeout(() => {
         if (window.redgoldWasm.ws_is_connected && window.redgoldWasm.ws_is_connected()) {
-          console.log('WebSocket now connected, retrying subscribe message');
           this.sendSubscribeMessage();
           this.pendingSubscribe = false;
         } else {
@@ -261,7 +290,7 @@ class RustWebSocketClient {
           walletAddress || ""
         );
         
-        console.log('Sending subscribe message to WebSocket server with config data and wallet address');
+        // console.log('Sending subscribe message to WebSocket server with config data and wallet address');
       } else {
         console.warn('create_subscribe_message_from_config function not available');
         
@@ -294,6 +323,12 @@ class RustWebSocketClient {
       return false;
     }
     
+    // Try to get initial balance regardless of websocket connection
+    const walletAddress = store.getters.getWalletAddress;
+    if (walletAddress) {
+      this.tryGetBalanceWithRetry(walletAddress, 'updateWithConfigAndWalletAddress');
+    }
+
     // Check if the WebSocket is connected
     const isConnected = this.isWebSocketConnected();
     
@@ -325,9 +360,10 @@ class RustWebSocketClient {
    */
   handleMessage(jsonData) {
     try {
+      console.log('WEBSOCKET RAW MESSAGE:', jsonData);
+
       // Parse the JSON data
       const data = JSON.parse(jsonData);
-      // console.log('Received processed WebSocket message:', data);
       
       // Update WebSocketState if available
       if (this.wsState) {
@@ -355,13 +391,13 @@ class RustWebSocketClient {
     if (!data || !store) {
       return;
     }
-    
+
     try {
       // Check if the message contains address info
       if (data.addressInfo && Array.isArray(data.addressInfo)) {
         this.processAddressInfo(data.addressInfo);
       }
-      
+
       // Handle other message types as needed
       
     } catch (error) {
@@ -377,22 +413,25 @@ class RustWebSocketClient {
     if (!addressInfoArray || !Array.isArray(addressInfoArray) || !store) {
       return;
     }
-    
+
     try {
       let totalBalance = 0;
-      
+
       // Calculate total Redgold balance across all addresses
       for (const addressInfo of addressInfoArray) {
         if (addressInfo && typeof addressInfo.balance === 'number') {
           totalBalance += addressInfo.balance;
         }
       }
-      
+
       console.log('Total Redgold wallet balance:', totalBalance);
+
+      // Convert RDG to USD (multiply by 100 as specified)
+      const balanceUsd = parseFloat(totalBalance) * 100;
       
       // Update the wallet balance in the store
-      store.commit('setWalletBalance', totalBalance);
-      
+      store.commit('setWalletBalance', balanceUsd);
+
     } catch (error) {
       console.error('Error processing address info:', error);
     }

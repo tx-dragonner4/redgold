@@ -1,5 +1,5 @@
 use crate::node_config::{ApiNodeConfig, EnvDefaultNodeConfig};
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_gui::tab::transact::wallet_state::WalletState;
 use redgold_keys::address_support::AddressSupport;
 use redgold_schema::conf::node_config::NodeConfig;

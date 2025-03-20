@@ -75,6 +75,7 @@
                   :config-data="configData"
                   @show-import-modal="showImportModal = true"
                   @show-export-modal="showExportModal = true"
+                  @purge-configs="purgeConfigs"
                 />
               </div>
               
@@ -639,6 +640,41 @@ export default defineComponent({
       overwriteMode.value = !overwriteMode.value;
     };
 
+    // Purge all configuration
+    const purgeConfigs = () => {
+      if (confirm('Are you sure you want to purge all configuration data? This action cannot be undone.')) {
+        // Reset all local state
+        keys.value = {
+          etherscan: '',
+          recaptcha: '',
+          aws_access: '',
+          aws_secret: ''
+        };
+        
+        aiKeys.value = {
+          anthropic: '',
+          openai: '',
+          gemini: '',
+          elevenlabs: ''
+        };
+        
+        email.value = {
+          from: '',
+          to: ''
+        };
+        
+        savedAddresses.value = [];
+        mnemonics.value = [];
+        contacts.value = [];
+        deploymentServers.value = [];
+
+        // Clear config in the store
+        store.commit('setConfigData', {});
+        
+        console.log('Configuration purged successfully');
+      }
+    };
+
     // Initialize on mount
     onMounted(() => {
       isUpdating.value = true;
@@ -699,7 +735,8 @@ export default defineComponent({
       updateExportText,
       copyToClipboard,
       downloadConfig,
-      toggleOverwriteMode
+      toggleOverwriteMode,
+      purgeConfigs
     };
   }
 });

@@ -1,7 +1,7 @@
 use crate::node_config::EnvDefaultNodeConfig;
 use crate::schema::structs::Transaction;
 use itertools::Itertools;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::address_support::AddressSupport;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::TestConstants;

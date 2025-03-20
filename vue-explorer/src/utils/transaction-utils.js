@@ -2,55 +2,83 @@
  * Utility functions for working with transactions via WASM bindings
  */
 
-// Import the wasm module
-// Use the global wasm instance that's initialized in main.js
-const wasm = window.redgoldWasm;
+// Import the wasm module and store
+import { store } from '../store';
 
 /**
  * Validates a Redgold address
  * @param {string} address - The address to validate
- * @returns {boolean} - True if the address is valid, false otherwise
+ * @returns {string} - Empty string if valid, error message if invalid
  */
 export function validateAddress(address) {
+  if (!address) {
+    return 'Address is required';
+  }
+  
   try {
-    return wasm.validate_address(address);
+    if (!window.redgoldWasm) {
+      console.error('WASM not initialized');
+      return 'WASM not initialized';
+    }
+    const result = JSON.parse(window.redgoldWasm.validate_address(address));
+    console.log('validateAddress result:', result);
+    // If result has a message field, it's an error
+    if (result.message) {
+      return "Cannot parse address";
+    }
+    // No message means valid address
+    return '';
   } catch (error) {
     console.error('Error validating address:', error);
-    return false;
+    return 'Internal address error';
   }
 }
 
 /**
  * Prepares a transaction for signing
- * @param {Object} params - Transaction parameters
- * @param {string} params.recipientAddress - The recipient's address
- * @param {number} params.amount - The amount to send
- * @param {number} params.fee - The transaction fee
- * @param {string} [params.senderAddress] - Optional sender address
+ * @param {string} recipientAddress - The recipient's address
+ * @param {number} amount - The amount to send
+ * @param {number} fee - The transaction fee (should be 0)
+ * @param {string} [senderAddress] - Optional sender address
  * @returns {Object} - The prepared transaction or error
  */
-export function prepareTransaction(params) {
+export function prepareTransaction(recipientAddress, amount, fee, senderAddress = null) {
   try {
-    const { recipientAddress, amount, fee, senderAddress } = params;
-    
-    const result = wasm.prepare_transaction(
+    // Get the current wallet address from store if not provided
+    const walletAddress = senderAddress || store.getters.getWalletAddress;
+    if (!walletAddress) {
+      return { code: 'ERROR', message: 'Wallet address not found' };
+    }
+
+    if (!window.redgoldWasm) {
+      console.error('WASM not initialized');
+      return { code: 'ERROR', message: 'WASM not initialized' };
+    }
+    console.log('Preparing transaction with:', {
+      walletAddress,
       recipientAddress,
       amount,
-      fee,
-      senderAddress || null
+      fee
+    });
+    const result = window.redgoldWasm.prepare_transaction(
+      walletAddress,
+      recipientAddress,
+      amount,
+      fee
     );
+
+    // Parse the result since it's a JSON string
+    const parsedResult = JSON.parse(result);
     
-    // Parse the result (could be a transaction or an error)
-    const parsed = JSON.parse(result);
-    
-    if (parsed.error) {
-      return { success: false, error: parsed.error };
+    // Check for error code in response
+    if (parsedResult.code) {
+      return { code: parsedResult.code, message: parsedResult.message || 'Transaction preparation failed' };
     }
-    
-    return { success: true, transaction: parsed };
+
+    return parsedResult;
   } catch (error) {
     console.error('Error preparing transaction:', error);
-    return { success: false, error: error.message || 'Unknown error preparing transaction' };
+    return { code: 'ERROR', message: error.message || 'Unknown error preparing transaction' };
   }
 }
 
@@ -70,7 +98,11 @@ export function signTransaction(params) {
       ? transaction 
       : JSON.stringify(transaction);
     
-    const result = wasm.sign_transaction(txJson, keyName);
+    if (!window.redgoldWasm) {
+      console.error('WASM not initialized');
+      return { success: false, error: 'WASM not initialized' };
+    }
+    const result = window.redgoldWasm.sign_transaction(txJson, keyName);
     
     // Parse the result
     const parsed = JSON.parse(result);
@@ -98,7 +130,11 @@ export function broadcastTransaction(transaction) {
       ? transaction 
       : JSON.stringify(transaction);
     
-    const result = wasm.broadcast_transaction(txJson);
+    if (!window.redgoldWasm) {
+      console.error('WASM not initialized');
+      return { success: false, error: 'WASM not initialized' };
+    }
+    const result = window.redgoldWasm.broadcast_transaction(txJson);
     
     // Parse the result
     const parsed = JSON.parse(result);
@@ -124,11 +160,15 @@ export function broadcastTransaction(transaction) {
  */
 export function getTransactionFeePresets() {
   try {
-    const result = wasm.get_transaction_fee_presets();
+    if (!window.redgoldWasm) {
+      console.error('WASM not initialized');
+      return { zero: 0, low: 0.0001, medium: 0.001 };
+    }
+    const result = window.redgoldWasm.get_transaction_fee_presets();
     return JSON.parse(result);
   } catch (error) {
-    console.error('Error getting fee presets:', error);
-    return { low: 0.001, medium: 0.005, high: 0.01 };
+    // console.error('Error getting fee presets:', error);
+    return { zero: 0, low: 0.0001, medium: 0.001 };
   }
 }
 
@@ -143,9 +183,9 @@ export function estimateConfirmationTime(fee, presets = null) {
     presets = getTransactionFeePresets();
   }
   
-  if (fee >= presets.high) return '~1 minute';
-  if (fee >= presets.medium) return '~5 minutes';
-  return '~15 minutes';
+  if (fee >= presets.medium) return '~1 minute';
+  if (fee >= presets.low) return '~5 minutes';
+  return '~10 minutes';
 }
 
 /**

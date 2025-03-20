@@ -1,12 +1,19 @@
 <template>
   <div class="container-fluid">
-
     <div class="row no-gutters">
       <!-- Buffer div -->
       <div class="col-1"></div>
 
       <!-- Main content div -->
       <div class="col-10">
+        
+        <div v-if="isWalletConnected" class="wallet-balance-container">
+          <h4>Wallet Balance</h4>
+          <div class="wallet-balance">
+            <div><strong>Balance: {{ formatBalance(walletBalance) }} RDG</strong></div>
+            <div><strong>Balance USD: ${{ formatBalance(walletBalanceUsd) }}</strong></div>
+          </div>
+        </div>
 
         <div class="stats-container">
           <div><strong>Peers: {{this.getFieldValue('num_active_peers')}}</strong></div>
@@ -49,6 +56,8 @@ import BriefTransaction from "@/components/BriefTransaction.vue";
 import BriefObservation from "@/components/BriefObservation.vue";
 import BriefPeer from "@/components/BriefPeer.vue";
 import fetchHashInfo from "@/components/mixins/fetchHashInfo";
+import { mapGetters } from 'vuex';
+import rustWebSocketClient from '@/utils/rust-websocket-client';
 
 export default {
   name: 'DashboardScreen',
@@ -86,7 +95,20 @@ export default {
       // Initialize these properties to prevent Vue warnings
       transactions: [],
       peers: [],
-      observations: []
+      observations: [],
+      walletBalance: 0,
+      walletBalanceUsd: 0,
+      redgoldPrice: 1.0 // Default price in USD
+    }
+  },
+  computed: {
+    ...mapGetters([
+      'isWalletInitialized',
+      'getWalletAddress',
+      'getWalletBalance'
+    ]),
+    isWalletConnected() {
+      return this.isWalletInitialized && this.getWalletAddress;
     }
   },
   methods: {
@@ -98,10 +120,32 @@ export default {
         return parseFloat(value.toFixed(5));
       }
       return value;
+    },
+    formatBalance(balance) {
+      if (typeof balance !== 'number') {
+        return '0.00';
+      }
+      return balance.toFixed(2);
+    },
+    updateWalletBalance() {
+      // Get the wallet address from the store
+      const walletAddress = this.getWalletAddress;
+      
+      if (walletAddress && window.redgoldWasm && window.redgoldWasm.get_address_balance) {
+        // Use the Rust function to get the balance for the wallet address
+        const balance = window.redgoldWasm.get_address_balance(walletAddress);
+        this.walletBalance = balance;
+        
+        // Calculate USD value
+        this.walletBalanceUsd = balance * this.redgoldPrice;
+      } else {
+        // Fallback to the store value
+        this.walletBalance = this.getWalletBalance || 0;
+        this.walletBalanceUsd = this.walletBalance * this.redgoldPrice;
+      }
     }
   },
   mounted() {
-
     let url = this.getUrl()
     axios.get(`${url}/explorer`, {
           headers: {
@@ -120,12 +164,23 @@ export default {
         .catch(error => {
           console.error("AxiosError", error);
         });
+    
+    // Update wallet balance
+    this.updateWalletBalance();
+    
+    // Set up event listener for wallet balance updates
+    this.$store.watch(
+      (state, getters) => getters.getWalletBalance,
+      (newBalance) => {
+        this.walletBalance = newBalance;
+        this.walletBalanceUsd = newBalance * this.redgoldPrice;
+      }
+    );
   }
 }
 </script>
 
 <style>
-
 h4 {
   margin-top: 20px;
   margin-bottom: 20px;
@@ -140,5 +195,16 @@ h4 {
   word-wrap: break-word; /* allows long words to be able to be broken and wrap onto the next line */
 }
 
+.wallet-balance-container {
+  margin-bottom: 20px;
+  padding: 15px;
+  /* background-color: #f8f9fa; */
+  border-radius: 5px;
+}
 
+.wallet-balance {
+  display: flex;
+  justify-content: space-between;
+  max-width: 400px;
+}
 </style>

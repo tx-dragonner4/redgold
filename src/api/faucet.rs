@@ -2,7 +2,7 @@ use crate::core::relay::Relay;
 use crate::e2e::tx_gen::SpendableUTXO;
 use itertools::Itertools;
 use metrics::counter;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::transaction_support::TransactionSupport;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::word_pass_support::WordsPassNodeConfig;

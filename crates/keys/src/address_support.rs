@@ -67,3 +67,4 @@ pub fn address_parse_test(){
     let a = "6abbf9e602ea5230180e73088eec9ba27e1b11e41a51e560c7c57e3155e42a87".parse_address().unwrap();
     println!("{}", a.render_string().unwrap());
 }
+

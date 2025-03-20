@@ -157,7 +157,7 @@ export default defineComponent({
   border-right: 1px solid #333;
   flex-shrink: 0;
   position: relative; /* Add position relative for proper dropdown positioning */
-  z-index: 9999; /* Increased z-index to ensure sidebar is above main content */
+  z-index: 100; /* Lower z-index to ensure modal appears above sidebar */
 }
 
 

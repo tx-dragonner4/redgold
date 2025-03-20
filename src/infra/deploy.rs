@@ -9,7 +9,7 @@ use itertools::Itertools;
 use redgold_common_no_wasm::cmd::run_command_os;
 use redgold_common_no_wasm::data_folder_read_ext::EnvFolderReadExt;
 use redgold_common_no_wasm::ssh_like::{DeployMachine, LocalSSHLike, SSHOrCommandLike, SSHProcessInvoke};
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::address_support::AddressSupport;
 use redgold_keys::transaction_support::TransactionSupport;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;

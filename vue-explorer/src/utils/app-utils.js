@@ -52,7 +52,8 @@ function getCurrencySymbol(currency = 'USD') {
     'JPY': '¥',
     'CNY': '¥',
     'BTC': '₿',
-    'ETH': 'Ξ'
+    'ETH': 'Ξ',
+    "RDG": 'Ⓡ'
   };
   
   return symbols[currency] || currency + ' ';

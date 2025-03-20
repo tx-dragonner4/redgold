@@ -43,6 +43,107 @@
   </div>
 
   <script>
+    // Define global variables and functions
+    let activeButton = '';
+    const availableBalance = 100.0; // RDG
+    
+    // Custom conversion functions with fixed ratio of 100 USD/RDG
+    function convertUsdToRdg(usdValue) {
+      if (!usdValue || isNaN(parseFloat(usdValue))) return '';
+      return (parseFloat(usdValue) / 100).toFixed(6);
+    }
+    
+    function convertRdgToUsd(rdgValue) {
+      if (!rdgValue || isNaN(parseFloat(rdgValue))) return '';
+      return (parseFloat(rdgValue) * 100).toFixed(2);
+    }
+    
+    // Handle USD amount changes
+    function onUsdAmountChange() {
+      const usdAmount = document.getElementById('usdAmount').value;
+      const rdgAmount = convertUsdToRdg(usdAmount);
+      document.getElementById('rdgAmount').value = rdgAmount;
+      
+      // Clear active button on manual input
+      clearActiveButtons();
+    }
+    
+    // Handle RDG amount changes
+    function onRdgAmountChange() {
+      const rdgAmount = document.getElementById('rdgAmount').value;
+      const usdAmount = convertRdgToUsd(rdgAmount);
+      document.getElementById('usdAmount').value = usdAmount;
+      
+      // Clear active button on manual input
+      clearActiveButtons();
+    }
+    
+    // Set fixed USD amount
+    function setFixedUsdAmount(amount) {
+      activeButton = `usd-${amount}`;
+      console.log(`Setting activeButton to: ${activeButton}`);
+      document.getElementById('usdAmount').value = amount.toString();
+      
+      // Skip calling onUsdAmountChange which would clear activeButton
+      // Instead, directly convert and set the RDG amount
+      const rdgAmount = convertUsdToRdg(amount);
+      document.getElementById('rdgAmount').value = rdgAmount;
+      
+      updateActiveButtons();
+    }
+    
+    // Set percentage of available balance
+    function setPercentOfBalance(percentage) {
+      activeButton = `pct-${percentage * 100}`;
+      console.log(`Setting activeButton to: ${activeButton}`);
+      
+      // Calculate amount as percentage of available balance in RDG
+      const balanceAmount = availableBalance * percentage;
+      const rdgValue = balanceAmount.toFixed(6);
+      document.getElementById('rdgAmount').value = rdgValue;
+      
+      // Calculate USD amount directly from RDG amount
+      // 1 RDG = $100 USD
+      const usdValue = balanceAmount * 100;
+      document.getElementById('usdAmount').value = usdValue.toFixed(2);
+      
+      updateActiveButtons();
+    }
+    
+    // Update active button styling
+    function updateActiveButtons() {
+      console.log(`Updating active buttons, activeButton = ${activeButton}`);
+      
+      // First remove active class from all buttons
+      const buttons = document.querySelectorAll('.quick-amount-buttons .btn');
+      buttons.forEach(button => {
+        button.classList.remove('active');
+      });
+      
+      // Then add active class to the selected button
+      if (activeButton) {
+        const buttonId = `${activeButton}-btn`;
+        console.log(`Looking for button with ID: ${buttonId}`);
+        const button = document.getElementById(buttonId);
+        if (button) {
+          console.log(`Found button, adding active class`);
+          button.classList.add('active');
+          console.log(`Button classList after adding active: ${button.className}`);
+        } else {
+          console.log(`Button not found: ${buttonId}`);
+        }
+      }
+    }
+    
+    // Clear all active buttons
+    function clearActiveButtons() {
+      const buttons = document.querySelectorAll('.quick-amount-buttons .btn');
+      buttons.forEach(button => {
+        button.classList.remove('active');
+      });
+      activeButton = '';
+    }
+
     // Simple function to show the modal
     document.getElementById('showModalBtn').addEventListener('click', function() {
       // Create a div to hold the modal
@@ -186,20 +287,110 @@
           
           <!-- Amount Input -->
           <div class="form-group mb-3">
-            <label class="form-label field-label">Amount</label>
-            <div class="input-group">
-              <input 
-                type="number" 
-                class="form-control" 
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-              />
-              <span class="input-group-text">RDG</span>
+            <div class="d-flex flex-column mb-2">
+              <div class="d-flex align-items-center mb-2">
+                <label class="form-label field-label mb-0 me-3">Amount</label>
+                <div class="quick-amount-buttons d-flex flex-wrap gap-1">
+                  <!-- Fixed USD amounts -->
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setFixedUsdAmount(1)"
+                    id="usd-1-btn"
+                  >
+                    $1
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setFixedUsdAmount(10)"
+                    id="usd-10-btn"
+                  >
+                    $10
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setFixedUsdAmount(100)"
+                    id="usd-100-btn"
+                  >
+                    $100
+                  </button>
+                  
+                  <!-- Percentage of available balance -->
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setPercentOfBalance(0.01)"
+                    id="pct-1-btn"
+                  >
+                    1%
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setPercentOfBalance(0.05)"
+                    id="pct-5-btn"
+                  >
+                    5%
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setPercentOfBalance(0.25)"
+                    id="pct-25-btn"
+                  >
+                    25%
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setPercentOfBalance(0.5)"
+                    id="pct-50-btn"
+                  >
+                    50%
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-xs btn-outline-primary" 
+                    onclick="setPercentOfBalance(1)"
+                    id="pct-100-btn"
+                  >
+                    100%
+                  </button>
+                </div>
+              </div>
             </div>
-            <small class="form-text text-muted">
-              ≈ $0.00 USD
-            </small>
+            <div class="row">
+              <div class="col pe-1">
+                <div class="input-group">
+                  <input 
+                    type="number" 
+                    class="form-control" 
+                    id="usdAmount"
+                    placeholder="0.00"
+                    step="0.01"
+                    min="0"
+                    oninput="onUsdAmountChange()"
+                  />
+                  <span class="input-group-text">USD</span>
+                </div>
+              </div>
+              <div class="col ps-1">
+                <div class="input-group">
+                  <input 
+                    type="number" 
+                    class="form-control" 
+                    id="rdgAmount"
+                    placeholder="0.00"
+                    step="0.000001"
+                    min="0"
+                    oninput="onRdgAmountChange()"
+                  />
+                  <span class="input-group-text">RDG</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Transaction Fee -->
@@ -273,6 +464,42 @@
       // Add styles for our custom elements
       const style = document.createElement('style');
       style.textContent = `
+        .btn-xs {
+          font-size: 0.7rem;
+          padding: 0.15rem 0.3rem;
+          line-height: 1.2;
+        }
+        
+        .gap-1 {
+          gap: 0.25rem !important;
+        }
+        
+        .btn-outline-primary.active {
+          background-color: #d4a721 !important;
+          color: white !important;
+          box-shadow: 0 0 4px rgba(212, 167, 33, 0.6);
+          transform: scale(1.05);
+          transition: none;
+        }
+        
+        /* Add stronger styling for active buttons */
+        .btn.active, button.active {
+          background-color: #d4a721 !important;
+          color: white !important;
+          font-weight: bold;
+          border-color: #d4a721 !important;
+        }
+        
+        /* Make active state more obvious for debugging */
+        .active {
+          outline: 3px solid red !important;
+        }
+        
+        /* Ensure active state persists on hover */
+        button.active:hover {
+          background-color: #d4a721 !important;
+          color: white !important;
+        }
         .field-label {
           font-size: 0.85rem;
           color: #e0e0e0;
@@ -360,6 +587,9 @@
       `;
       
       document.head.appendChild(style);
+      
+      // Reset activeButton when modal is shown
+      activeButton = '';
     });
   </script>
 </body>

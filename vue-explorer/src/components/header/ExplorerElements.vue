@@ -69,16 +69,15 @@ export default defineComponent({
       this.$store.commit('setBtcExchangeRate', this.usdBtc);
       this.$store.commit('setEthExchangeRate', this.usdEth);
 
-      console.log(this.usdBtc);
       this.usdBtcStr = this.usdBtc.toFixed(2);
       this.usdEthStr = this.usdEth.toFixed(2);
     },
     fetchSwapInformation() {
       // Use promise chaining instead of await
-      console.log("Starting fetchSwapInformation");
+      // console.log("Starting fetchSwapInformation");
       this.fetchSwapInfo()
         .then(swapInfo => {
-          console.log("Processing swap info in component");
+          // console.log("Processing swap info in component");
           if (swapInfo != null) {
             this.topPartyKey = swapInfo['public_key'];
             if ('Bitcoin' in swapInfo.central_prices) {

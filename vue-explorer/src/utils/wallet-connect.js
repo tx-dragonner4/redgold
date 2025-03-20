@@ -4,6 +4,9 @@ import { store } from '../store';
 import { createApp, h } from 'vue';
 import WalletSelectModal from '../components/WalletSelectModal.vue';
 
+// Import WASM functions
+import { redgoldWasm } from '../wasm/redgold_gui.js';
+
 // Get the WalletConnect project ID from environment variables
 // For development, you can set this in a .env file in the project root
 // For production, set it in your deployment environment
@@ -72,9 +75,9 @@ const addWalletAddressToConfig = (address) => {
     store.commit('setIsDemoDisabled', true);
     
     // Update WebSocket with config data and wallet address
-    if (window.redgoldWasm && rustWebSocketClient) {
+    if (window.redgoldWasm && jsWebSocketClient) {
       console.log('Updating WebSocket with config data and wallet address after wallet connection');
-      rustWebSocketClient.updateWithConfigAndWalletAddress();
+      jsWebSocketClient.updateWithConfigAndWalletAddress();
     }
     
     return true;
@@ -120,7 +123,7 @@ const restoreWalletStateFromLocalStorage = async () => {
   
   // Check if wallet is skipped
   if (walletSkipped) {
-    console.log('Restoring wallet skipped state from localStorage:', walletSkipped);
+    // console.log('Restoring wallet skipped state from localStorage:', walletSkipped);
     store.commit('setWalletSkipped', true);
     store.commit('setWalletInitialized', true);
     return;
@@ -130,7 +133,7 @@ const restoreWalletStateFromLocalStorage = async () => {
   
   // Check if wallet is connected
   if (walletConnected && walletAddress && walletType) {
-    console.log('Restoring wallet connection state from localStorage:', { walletConnected, walletAddress, walletChainIdStr, walletType });
+    // console.log('Restoring wallet connection state from localStorage:', { walletConnected, walletAddress, walletChainIdStr, walletType });
     
     // Convert chainId to number if it's not 'solana'
     let walletChainId = walletChainIdStr;
@@ -191,9 +194,9 @@ const restoreWalletStateFromLocalStorage = async () => {
   store.commit('setWalletInitialized', true);
   
   // Update WebSocket with config data and wallet address after initialization
-  if (window.redgoldWasm && rustWebSocketClient && walletConnected && walletAddress) {
+  if (window.redgoldWasm && jsWebSocketClient && walletConnected && walletAddress) {
     console.log('Updating WebSocket with config data and wallet address after initialization');
-    rustWebSocketClient.updateWithConfigAndWalletAddress();
+    jsWebSocketClient.updateWithConfigAndWalletAddress();
   }
 };
 
@@ -761,6 +764,55 @@ export const forceReconnectWallet = async () => {
 // Function to check if wallet is connected
 export const isWalletConnected = () => {
   return store.getters.isWalletConnected;
+};
+
+// Function to retrieve saved addresses using WASM bindings
+export const getInternalSavedAddresses = () => {
+  try {
+    if (!window.redgoldWasm) {
+      console.error('Redgold WASM not loaded');
+      return [];
+    }
+
+    // Get config data from localStorage or store
+    let configData;
+    try {
+      const storedConfig = localStorage.getItem('configData');
+      if (storedConfig) {
+        configData = JSON.parse(storedConfig);
+      }
+    } catch (e) {
+      console.error('Error parsing stored config:', e);
+    }
+    
+    // If we couldn't get config from localStorage, fall back to store
+    if (!configData) {
+      configData = { ...store.getters.getConfigData };
+    }
+    
+    // Get the wallet address from store
+    const walletAddress = store.getters.getWalletAddress || '';
+    
+    // Call the WASM function
+    const savedAddressesJson = window.redgoldWasm.get_internal_saved_addresses(
+      JSON.stringify(configData), 
+      walletAddress
+    );
+    
+    // Parse the result into an array of saved addresses
+    const savedAddresses = JSON.parse(savedAddressesJson);
+    
+    // Transform the saved addresses into the format expected by the UI
+    return savedAddresses.map((address, index) => ({
+      id: index + 1,
+      name: address.name || `Address ${index + 1}`,
+      address: address.address,
+      isSelfOwned: address.self_owned || false
+    }));
+  } catch (error) {
+    console.error('Error retrieving saved addresses:', error);
+    return [];
+  }
 };
 
 // Initialize wallet connection state from localStorage when the file is loaded

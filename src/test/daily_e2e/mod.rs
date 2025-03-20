@@ -5,7 +5,7 @@ use crate::observability::send_email::email_default;
 use crate::test::harness::amm_harness::PartyTestHarness;
 use log::info;
 use redgold_common_no_wasm::retry;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::address_external::ToEthereumAddress;
 use redgold_keys::KeyPair;
 use redgold_rpc_integ::eth::eth_wallet::EthWalletWrapper;

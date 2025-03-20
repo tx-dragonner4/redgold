@@ -2,7 +2,7 @@
 // use eframe::egui::{ComboBox, Context, Ui};
 // use itertools::Itertools;
 // use redgold_common::external_resources::ExternalNetworkResources;
-// use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+// use redgold_schema::tx_new::TransactionBuilderSupport;
 // use redgold_gui::common::{bounded_text_area, bounded_text_area_size, editable_text_input_copy};
 // use redgold_schema::conf::local_stored_state::Identity;
 // use redgold_schema::helpers::easy_json::EasyJson;

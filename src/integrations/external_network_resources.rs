@@ -37,7 +37,7 @@ use tokio::sync::Mutex;
 use tracing::{error, info};
 use redgold_common::flume_send_help::SendErrorInfo;
 use redgold_common_no_wasm::ssh_like::LocalSSHLike;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::address_support::AddressSupport;
 use redgold_keys::eth::safe_multisig::SafeMultisig;
 use redgold_keys::monero::node_wrapper::MoneroNodeRpcInterfaceWrapper;

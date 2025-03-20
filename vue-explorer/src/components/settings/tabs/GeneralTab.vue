@@ -18,6 +18,13 @@
           <path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/>
         </svg>
       </button>
+      <button class="btn flex-grow-1 py-1 px-3 purge-button" @click="$emit('purge-configs')">
+        <span class="button-text">Purge</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-trash button-icon" viewBox="0 0 16 16">
+          <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5Zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5Zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6Z"/>
+          <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1ZM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118ZM2.5 3h11V2h-11v1Z"/>
+        </svg>
+      </button>
     </div>
 
     <!-- Wallet Metrics Section -->
@@ -112,6 +119,21 @@
           </div>
         </div>
       </div>
+      
+      <div class="col-md-6 col-lg-3 mb-3" v-if="keySourcesCount !== null">
+        <div class="metric-card">
+          <div class="metric-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-keyboard" viewBox="0 0 16 16">
+              <path d="M14 5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h12zM2 4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H2z"/>
+              <path d="M13 10.25a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm0-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm-5 0A.25.25 0 0 1 8.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 8 8.75v-.5zm2 0a.25.25 0 0 1 .25-.25h1.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-1.5a.25.25 0 0 1-.25-.25v-.5zm1 2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm-5-2A.25.25 0 0 1 6.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 6 8.75v-.5zm-2 0A.25.25 0 0 1 4.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 4 8.75v-.5zm-2 0A.25.25 0 0 1 2.25 8h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 2 8.75v-.5zm11-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm-2 0a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm-2 0A.25.25 0 0 1 9.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 9 6.75v-.5zm-2 0A.25.25 0 0 1 7.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 7 6.75v-.5zm-2 0A.25.25 0 0 1 5.25 6h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5A.25.25 0 0 1 5 6.75v-.5zm-3 0A.25.25 0 0 1 2.25 6h1.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-1.5A.25.25 0 0 1 2 6.75v-.5zm0 4a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm0-2a.25.25 0 0 1 .25-.25h.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-.5a.25.25 0 0 1-.25-.25v-.5zm5 0a.25.25 0 0 1 .25-.25h5.5a.25.25 0 0 1 .25.25v.5a.25.25 0 0 1-.25.25h-5.5a.25.25 0 0 1-.25-.25v-.5z"/>
+            </svg>
+          </div>
+          <div class="metric-content">
+            <h5 class="metric-title">Key Sources</h5>
+            <div class="metric-value">{{ keySourcesCount }}</div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -148,6 +170,7 @@ export default defineComponent({
     // Use refs for metrics that can be updated
     const xpubsCount = ref(null);
     const keysCount = ref(null);
+    const keySourcesCount = ref(null);
     
     // Function to calculate metrics from config data
     const calculateMetrics = () => {
@@ -185,10 +208,24 @@ export default defineComponent({
           }
         }
         
+        // Calculate number of key sources
+        if (configDataCopy && 
+            typeof configDataCopy === 'object' && 
+            configDataCopy.local && 
+            Array.isArray(configDataCopy.local.keys)) {
+          keySourcesCount.value = configDataCopy.local.keys.length;
+        } else {
+          keySourcesCount.value = null;
+        }
+
         // Only set to a value if we have keys, otherwise null
         keysCount.value = keyCount > 0 ? keyCount : null;
         
-        console.log('GeneralTab metrics updated:', { xpubsCount: xpubsCount.value, keysCount: keysCount.value });
+        console.log('GeneralTab metrics updated:', { 
+          xpubsCount: xpubsCount.value, 
+          keysCount: keysCount.value,
+          keySourcesCount: keySourcesCount.value
+        });
       } catch (error) {
         console.error('Error calculating metrics:', error);
       }
@@ -208,15 +245,16 @@ export default defineComponent({
 
     return {
       xpubsCount,
-      keysCount
+      keysCount,
+      keySourcesCount
     };
   },
-  emits: ['show-import-modal', 'show-export-modal']
+  emits: ['show-import-modal', 'show-export-modal', 'purge-configs']
 });
 </script>
 
 <style scoped>
-.import-button, .export-button {
+.import-button, .export-button, .purge-button {
   background-color: #343a40;
   color: #fff;
   border: 1px solid #6c757d;
@@ -228,6 +266,17 @@ export default defineComponent({
 
 .import-button:hover, .export-button:hover {
   background-color: #495057;
+  color: #fff;
+}
+
+.purge-button {
+  background-color: #5a3030;
+  color: #fff;
+  border: 1px solid #6c4747;
+}
+
+.purge-button:hover {
+  background-color: #6e3939;
   color: #fff;
 }
 

@@ -84,7 +84,7 @@ const app = createApp(App)
 // Initialize WASM and Web3Modal before mounting the app
 const initializeApp = async () => {
     try {
-    
+
         const initWasm = await import('./wasm/redgold_gui.js').then(module => module.default);
         const wasmModule = await initWasm();
         // console.log('WASM module initialized successfully');
@@ -105,9 +105,61 @@ const initializeApp = async () => {
 
         store.state.wasm = wasmModule;
         
+        // Track previous data state value
+        let previousDataState = null;
+        
+        // Set up interval to call get_data_state() every 5 seconds
+        setInterval(() => {
+            try {
+                if (window.redgoldWasm && typeof window.redgoldWasm.get_data_state === 'function') {
+                    const dataState = window.redgoldWasm.get_data_state();
+                    console.log('Data State:', dataState);
+                    // const dataStateBalances = window.redgoldWasm.get_data_state_balances();
+                    // console.log('Data State Balances:', dataStateBalances);
+                    
+                    // Check if dataState is a number and has changed
+                    const dataStateNum = parseInt(dataState);
+                    if (!isNaN(dataStateNum) && (previousDataState === null || dataStateNum > previousDataState)) {
+                        console.log('Data state incremented from', previousDataState, 'to', dataStateNum, '- updating wallet balance');
+                        
+                        // Update the previous state value
+                        previousDataState = dataStateNum;
+                        
+                        // Get wallet address from store
+                        const walletAddress = store.getters.getWalletAddress;
+                        
+                        // Update wallet balance if we have an address and the get_data_state_balance_for_address function
+                        if (walletAddress && typeof window.redgoldWasm.get_data_state_balance_for_address === 'function') {
+                            try {
+                                // Get the balance for the wallet address
+                                const balanceRdg = window.redgoldWasm.get_data_state_balance_for_address(walletAddress);
+                                console.log('Updated RDG balance:', balanceRdg);
+                                
+                                // Update the store with the RDG balance directly
+                                if (balanceRdg !== undefined && balanceRdg !== null) {
+                                    const numericBalance = parseFloat(balanceRdg);
+                                    if (!isNaN(numericBalance)) {
+                                        store.commit('setWalletBalance', numericBalance);
+                                    }
+                                }
+                            } catch (balanceError) {
+                                console.error('Error updating wallet balance:', balanceError);
+                            }
+                        }
+                    } else {
+                        previousDataState = dataStateNum;
+                    }
+                } else {
+                    console.warn('get_data_state function not available');
+                }
+            } catch (error) {
+                console.error('Error calling get_data_state:', error);
+            }
+        }, 1000);
+        
         // Initialize wallet connection and WebSocket
         console.log('Wallet connection utilities initialized');
-        
+
         // Initialize and connect the WebSocket client
         if (window.redgoldWasm) {
             const rustWebSocketClient = await import('./utils/rust-websocket-client.js').then(module => module.default);
@@ -117,7 +169,7 @@ const initializeApp = async () => {
         } else {
             console.error('WASM module not loaded, WebSocket client initialization skipped');
         }
-        
+
         // Initialize app configuration
         store.dispatch('initConfigData');
         // console.log('App configuration initialized');

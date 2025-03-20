@@ -4,7 +4,7 @@ use bdk::bitcoin::util::bip32::ExtendedPubKey;
 use bdk::bitcoin::util::psbt::serialize::Serialize;
 use itertools::{all, Itertools};
 use redgold_common_no_wasm::cmd::{run_cmd, run_cmd_safe};
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::proof_support::{ProofSupport, PublicKeySupport};
 use redgold_keys::transaction_support::InputSupport;
 use redgold_keys::TestConstants;

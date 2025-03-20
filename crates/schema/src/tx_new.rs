@@ -1,8 +1,8 @@
 use rand::Rng;
-use redgold_schema::conf::node_config::NodeConfig;
-use redgold_schema::struct_metadata_new;
-use redgold_schema::structs::{Transaction, TransactionOptions, TransactionType};
-use redgold_schema::tx::tx_builder::TransactionBuilder;
+use crate::conf::node_config::NodeConfig;
+use crate::struct_metadata_new;
+use crate::structs::{Transaction, TransactionOptions, TransactionType};
+use crate::tx::tx_builder::TransactionBuilder;
 
 pub trait TxRandomSaltNew {
     fn new_blank() -> Self;
@@ -11,6 +11,7 @@ pub trait TxRandomSaltNew {
 impl TxRandomSaltNew for Transaction {
 
     fn new_blank() -> Self {
+
         let mut rng = rand::thread_rng();
         let mut tx = Self::default();
         tx.struct_metadata = struct_metadata_new();

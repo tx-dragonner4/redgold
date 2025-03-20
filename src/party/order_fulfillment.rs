@@ -6,7 +6,7 @@ use bdk::database::MemoryDatabase;
 use itertools::Itertools;
 use metrics::{counter, gauge};
 use redgold_common::external_resources::{EncodedTransactionPayload, ExternalNetworkResources, PeerBroadcast};
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::address_external::{ToBitcoinAddress, ToEthereumAddress};
 use redgold_keys::btc::btc_wallet::SingleKeyBitcoinWallet;
 use redgold_rpc_integ::eth::eth_wallet::EthWalletWrapper;

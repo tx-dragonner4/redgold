@@ -4,7 +4,7 @@ use crate::schema::structs::{NetworkEnvironment, Transaction};
 use crate::util::cli::arg_parse_config::ArgTranslate;
 use crate::util::cli::load_config::load_full_config;
 use itertools::Itertools;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_data::data_store::{DataStore, EnvDataFolderSupport};
 use redgold_keys::transaction_support::TransactionSupport;
 use redgold_keys::util::mnemonic_support::MnemonicSupport;

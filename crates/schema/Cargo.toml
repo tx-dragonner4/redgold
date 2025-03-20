@@ -14,6 +14,8 @@ categories.workspace = true
 
 
 [dependencies]
+rand = {workspace = true}
+getrandom = { workspace = true }
 metrics = {workspace = true}
 toml = {workspace = true}
 parquet_derive = {workspace = true}

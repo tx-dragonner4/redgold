@@ -583,7 +583,27 @@ impl NodeConfig {
         self.port_offset + 7
     }
 
-    pub fn default() -> Self {
+    pub fn live_e2e_interval(&self) -> Duration {
+        let t = self.config_data.debug.as_ref().and_then(|d| d.live_e2e_interval_seconds)
+            .unwrap_or(60 * 10);
+        Duration::from_secs(t as u64)
+    }
+
+    pub fn memdb_path(seed_id: &u16) -> String {
+        "file:memdb1_id".to_owned() + &*seed_id.clone().to_string() + "?mode=memory&cache=shared"
+    }
+
+    pub fn secure_path(&self) -> Option<String> {
+        self.config_data.secure.as_ref().and_then(|s| s.path.clone())
+    }
+
+
+}
+
+
+impl Default for NodeConfig {
+
+    fn default() -> Self {
         Self {
             config_data: Default::default(),
             peer_id: Default::default(),
@@ -633,20 +653,5 @@ impl NodeConfig {
             top_level_subcommand: None,
         }
     }
-
-    pub fn live_e2e_interval(&self) -> Duration {
-        let t = self.config_data.debug.as_ref().and_then(|d| d.live_e2e_interval_seconds)
-            .unwrap_or(60 * 10);
-        Duration::from_secs(t as u64)
-    }
-
-    pub fn memdb_path(seed_id: &u16) -> String {
-        "file:memdb1_id".to_owned() + &*seed_id.clone().to_string() + "?mode=memory&cache=shared"
-    }
-
-    pub fn secure_path(&self) -> Option<String> {
-        self.config_data.secure.as_ref().and_then(|s| s.path.clone())
-    }
-
 
 }

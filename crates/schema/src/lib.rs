@@ -101,6 +101,8 @@ pub mod supported_currency;
 pub mod airgap_msg;
 pub mod keys;
 
+pub mod tx_new;
+
 impl BytesData {
     pub fn from(data: Vec<u8>) -> Self {
         BytesData {

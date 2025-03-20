@@ -3,6 +3,8 @@ import {createStore} from 'vuex';
 
 export const store = createStore({
     state: {
+        preparedTransaction: null, // Prepared transaction waiting to be signed
+        signedTransaction: null, // Signed transaction waiting to be broadcast
         btcExchangeRate: 30000.0, // Default value
         ethExchangeRate: 2000.0, // Default value
         wasm: null, // WASM module instance
@@ -113,7 +115,7 @@ export const store = createStore({
         },
         
         // Net asset value
-        netAssetValue: 1420000, // $1.42 million
+        netAssetValue: 0, // $1.42 million
         
         // WebSocket related state
         webSocketConnected: false, // Whether the WebSocket is connected
@@ -308,6 +310,14 @@ export const store = createStore({
             state.walletInitialized = isInitialized;
         },
         
+        // Transaction mutations
+        setPreparedTransaction(state, tx) {
+            state.preparedTransaction = tx;
+        },
+        setSignedTransaction(state, tx) {
+            state.signedTransaction = tx;
+        },
+        
         // WebSocket mutations
         setWebSocketConnected(state, isConnected) {
             state.webSocketConnected = isConnected;
@@ -320,6 +330,34 @@ export const store = createStore({
         },
         setWalletBalance(state, balance) {
             state.walletBalance = balance;
+            
+            // Also update netAssetValue to match the wallet balance when wallet is connected
+            if (state.walletInitialized && state.walletConnected && state.walletAddress) {
+                console.log('Setting netAssetValue to match wallet balance:', balance);
+                state.netAssetValue = balance * 100;
+                
+                // Generate new chart data based on the wallet balance
+                if (balance > 0) {
+                    // Create a progression that culminates in the current balance
+                    const generateProgression = (factor, count) => {
+                        const result = [];
+                        for (let i = 0; i < count; i++) {
+                            result.push(balance * factor * (i + 1) / count);
+                        }
+                        return result;
+                    };
+                    
+                    // Update chart data with wallet balance-based values
+                    state.chartData = {
+                        'default': generateProgression(1.0, 12),
+                        '1h': generateProgression(1.0, 12),
+                        '1d': generateProgression(1.0, 12),
+                        '7d': generateProgression(1.0, 12),
+                        '1y': generateProgression(1.0, 12),
+                        '5y': generateProgression(1.0, 12)
+                    };
+                }
+            }
         },
         
         // Portfolio mutations

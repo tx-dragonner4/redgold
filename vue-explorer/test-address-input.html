@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AddressInput Test</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #121212;
+      color: #fff;
+      padding: 20px;
+    }
+    .test-controls {
+      margin-bottom: 20px;
+      padding: 15px;
+      background-color: #1e1e1e;
+      border-radius: 8px;
+    }
+    .btn-gold {
+      background-color: #b8860b;
+      border-color: #b8860b;
+      color: white;
+    }
+    .btn-gold:hover {
+      background-color: #a67c0a;
+      border-color: #a67c0a;
+      color: white;
+    }
+    .address-input-container {
+      padding: 1rem;
+      background-color: #1e1e1e;
+      border-radius: 8px;
+    }
+    .field-label {
+      font-size: 0.85rem;
+      color: #e0e0e0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .address-mode-toggle {
+      display: flex;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid #333;
+    }
+    .toggle-btn {
+      padding: 4px 12px;
+      background-color: #2a2a2a;
+      border: none;
+      color: #999;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .toggle-btn.active {
+      background-color: #463306;
+      color: #fff;
+    }
+    .form-control, .form-select {
+      background-color: #121212;
+      border-color: #333;
+      color: #fff;
+    }
+    .form-control:focus, .form-select:focus {
+      background-color: #1a1a1a;
+      color: #fff;
+      border-color: #b8860b;
+      box-shadow: 0 0 0 0.0625rem rgba(184, 134, 11, 0.25);
+    }
+    .form-control::placeholder {
+      color: #999999;
+      opacity: 1;
+    }
+    .copy-btn {
+      background-color: #2a2a2a;
+      border-color: #444;
+      color: #b8860b;
+    }
+    .copy-btn:hover {
+      background-color: #3a3a3a;
+      color: #d4a721;
+    }
+    .copy-header-btn {
+      background-color: #2a2a2a;
+      border-color: #444;
+      color: #b8860b;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+    }
+    .copy-header-btn:hover {
+      background-color: #3a3a3a;
+      color: #d4a721;
+    }
+    .saved-address-details {
+      position: relative;
+    }
+    .btn-dropdown {
+      background-color: #463306;
+      border: 1px solid #5e4408;
+      color: #fff;
+      padding: 0.375rem 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      height: 38px;
+      display: flex;
+      align-items: center;
+    }
+    .btn-dropdown:hover {
+      background-color: #5e4408;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="test-controls">
+      <h2>AddressInput Test Page</h2>
+      <p>This page is for testing the AddressInput component with the new "Copy to clipboard" button in the header.</p>
+      <button id="toggleModeBtn" class="btn btn-gold">Toggle Address Mode</button>
+      <button id="addAddressBtn" class="btn btn-gold ms-2">Set Test Address</button>
+    </div>
+    
+    <!-- AddressInput component simulation -->
+    <div class="address-input-container">
+      <div class="form-group mb-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div class="d-flex align-items-center">
+            <label class="form-label field-label me-3">Destination</label>
+            <div class="address-mode-toggle">
+              <button 
+                id="rawModeBtn"
+                class="toggle-btn active" 
+                onclick="toggleAddressMode('raw')"
+              >
+                Raw
+              </button>
+              <button 
+                id="savedModeBtn"
+                class="toggle-btn" 
+                onclick="toggleAddressMode('saved')"
+              >
+                Saved
+              </button>
+            </div>
+          </div>
+          <button 
+            id="copyHeaderBtn"
+            class="btn btn-outline-secondary copy-header-btn" 
+            onclick="copyCurrentAddressToClipboard()"
+            style="display: none;"
+            title="Copy current address to clipboard"
+          >
+            <i class="bi bi-clipboard"></i> Copy
+          </button>
+        </div>
+        
+        <!-- Raw Address Input -->
+        <div id="rawAddressInput">
+          <div class="input-group mb-2">
+            <input 
+              id="addressInput"
+              type="text" 
+              class="form-control" 
+              placeholder="Enter address here"
+              oninput="checkAddressInput()"
+            />
+            <button 
+              id="copyInputBtn"
+              class="btn btn-outline-secondary copy-btn" 
+              onclick="copyAddressToClipboard()"
+              style="display: none;"
+              title="Copy address to clipboard"
+            >
+              <i class="bi bi-clipboard"></i>
+            </button>
+          </div>
+          
+          <!-- Save Address Button -->
+          <button 
+            id="saveAddressBtn"
+            class="btn btn-outline-secondary btn-sm mt-2 mb-2" 
+            onclick="toggleSaveAddress()"
+            style="display: none;"
+          >
+            Save to new address
+          </button>
+          
+          <!-- Address Name Input (if saving) -->
+          <div class="mb-2" id="addressNameInput" style="display: none;">
+            <input 
+              type="text" 
+              class="form-control" 
+              placeholder="Enter a name for this address"
+            />
+          </div>
+        </div>
+        
+        <!-- Saved Addresses Dropdown -->
+        <div id="savedAddressDropdown" style="display: none;">
+          <div class="d-flex align-items-center">
+            <div class="input-group flex-grow-1">
+              <select 
+                id="savedAddressSelect"
+                class="form-select"
+                onchange="onSavedAddressChange()"
+              >
+                <option value="" disabled selected>Select a saved address</option>
+                <option value="1">My Wallet - rdg1qyqszq...</option>
+                <option value="2">Exchange - rdg1qyqszq...</option>
+                <option value="3">Mining Pool - rdg1qyqs...</option>
+              </select>
+              <button 
+                id="copySavedBtn"
+                class="btn btn-outline-secondary copy-btn" 
+                onclick="copySavedAddressToClipboard()"
+                style="display: none;"
+                title="Copy address to clipboard"
+              >
+                <i class="bi bi-clipboard"></i>
+              </button>
+            </div>
+            
+            <!-- Details dropdown button -->
+            <div id="detailsContainer" class="saved-address-details ms-2" style="display: none;">
+              <button 
+                class="btn btn-dropdown" 
+                onclick="toggleDetailsDropdown()"
+                title="View address details"
+              >
+                <i class="bi bi-info-circle me-1"></i>
+                Details
+                <i id="detailsChevron" class="bi bi-chevron-down"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Status message area -->
+    <div id="statusMessage" class="alert alert-success mt-3" style="display: none;"></div>
+  </div>
+
+  <script>
+    // Sample data
+    const savedAddresses = [
+      { id: '1', name: 'My Wallet', address: 'rdg1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs' },
+      { id: '2', name: 'Exchange', address: 'rdg1qf5xejkf5xejkf5xejkf5xejkf5xejkf5xejkf5xejkf5xejkf5xe' },
+      { id: '3', name: 'Mining Pool', address: 'rdg1qp9kzm4p9kzm4p9kzm4p9kzm4p9kzm4p9kzm4p9kzm4p9kzm4p9k' }
+    ];
+    
+    let currentMode = 'raw';
+    let isSaving = false;
+    let selectedAddressId = '';
+    let showingDetails = false;
+    
+    // Toggle between raw and saved address modes
+    function toggleAddressMode(mode) {
+      currentMode = mode;
+      
+      if (mode === 'raw') {
+        document.getElementById('rawModeBtn').classList.add('active');
+        document.getElementById('savedModeBtn').classList.remove('active');
+        document.getElementById('rawAddressInput').style.display = 'block';
+        document.getElementById('savedAddressDropdown').style.display = 'none';
+      } else {
+        document.getElementById('rawModeBtn').classList.remove('active');
+        document.getElementById('savedModeBtn').classList.add('active');
+        document.getElementById('rawAddressInput').style.display = 'none';
+        document.getElementById('savedAddressDropdown').style.display = 'block';
+      }
+      
+      // Update header copy button visibility
+      updateCopyHeaderButtonVisibility();
+    }
+    
+    // Toggle save address input
+    function toggleSaveAddress() {
+      isSaving = !isSaving;
+      document.getElementById('addressNameInput').style.display = isSaving ? 'block' : 'none';
+    }
+    
+    // Handle saved address selection change
+    function onSavedAddressChange() {
+      const select = document.getElementById('savedAddressSelect');
+      selectedAddressId = select.value;
+      
+      // Show copy button and details if an address is selected
+      document.getElementById('copySavedBtn').style.display = selectedAddressId ? 'block' : 'none';
+      document.getElementById('detailsContainer').style.display = selectedAddressId ? 'block' : 'none';
+      
+      // Update header copy button visibility
+      updateCopyHeaderButtonVisibility();
+    }
+    
+    // Toggle details dropdown
+    function toggleDetailsDropdown() {
+      showingDetails = !showingDetails;
+      document.getElementById('detailsChevron').className = showingDetails ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+    }
+    
+    // Check if address input has a value
+    function checkAddressInput() {
+      const input = document.getElementById('addressInput');
+      const hasValue = input.value.trim() !== '';
+      
+      // Show/hide copy and save buttons based on input value
+      document.getElementById('copyInputBtn').style.display = hasValue ? 'block' : 'none';
+      document.getElementById('saveAddressBtn').style.display = hasValue ? 'block' : 'none';
+      
+      // Update header copy button visibility
+      updateCopyHeaderButtonVisibility();
+    }
+    
+    // Update the header copy button visibility
+    function updateCopyHeaderButtonVisibility() {
+      const addressInput = document.getElementById('addressInput');
+      const hasRawAddress = currentMode === 'raw' && addressInput.value.trim() !== '';
+      const hasSavedAddress = currentMode === 'saved' && selectedAddressId !== '';
+      
+      // Show header copy button if there's an address to copy (either raw or saved)
+      document.getElementById('copyHeaderBtn').style.display = (hasRawAddress || hasSavedAddress) ? 'block' : 'none';
+    }
+    
+    // Copy raw address to clipboard
+    function copyAddressToClipboard() {
+      const address = document.getElementById('addressInput').value;
+      copyToClipboard(address, 'Raw address copied to clipboard!');
+    }
+    
+    // Copy saved address to clipboard
+    function copySavedAddressToClipboard() {
+      const address = getSavedAddressById(selectedAddressId)?.address || '';
+      copyToClipboard(address, 'Saved address copied to clipboard!');
+    }
+    
+    // Copy current address to clipboard (header button)
+    function copyCurrentAddressToClipboard() {
+      if (currentMode === 'raw') {
+        copyAddressToClipboard();
+      } else {
+        copySavedAddressToClipboard();
+      }
+    }
+    
+    // Helper function to get saved address by ID
+    function getSavedAddressById(id) {
+      return savedAddresses.find(addr => addr.id === id);
+    }
+    
+    // Helper function to copy text to clipboard and show status message
+    function copyToClipboard(text, message) {
+      if (!text) return;
+      
+      navigator.clipboard.writeText(text)
+        .then(() => {
+          // Show success message
+          const statusEl = document.getElementById('statusMessage');
+          statusEl.textContent = message;
+          statusEl.style.display = 'block';
+          
+          // Hide after 3 seconds
+          setTimeout(() => {
+            statusEl.style.display = 'none';
+          }, 3000);
+        })
+        .catch(err => {
+          console.error('Failed to copy: ', err);
+          alert('Failed to copy to clipboard: ' + err);
+        });
+    }
+    
+    // Event listeners for demo buttons
+    document.getElementById('toggleModeBtn').addEventListener('click', function() {
+      toggleAddressMode(currentMode === 'raw' ? 'saved' : 'raw');
+    });
+    
+    document.getElementById('addAddressBtn').addEventListener('click', function() {
+      if (currentMode === 'raw') {
+        document.getElementById('addressInput').value = 'rdg1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs';
+        checkAddressInput();
+      } else {
+        document.getElementById('savedAddressSelect').value = '1';
+        onSavedAddressChange();
+      }
+    });
+  </script>
+</body>
+</html>

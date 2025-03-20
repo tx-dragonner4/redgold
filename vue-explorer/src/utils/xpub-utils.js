@@ -16,26 +16,31 @@ const bip32 = BIP32Factory(ecc);
  */
 export function derivePublicKeyFromXpub(xpub, path) {
   try {
-    // Normalize the path (remove 'm/' prefix if present)
-    const normalizedPath = path.replace(/^m\//, '');
+    // Extract only the non-hardened part of the derivation path
+    // This handles cases where the path includes hardened components that
+    // should be skipped since the xpub already includes them
+    const nonHardenedPath = extractNonHardenedSuffix(path);
     
     // Parse the xpub
     const hdNode = bip32.fromBase58(xpub);
     
     // Split the path into its components
-    const pathComponents = normalizedPath.split('/');
+    const pathComponents = nonHardenedPath.split('/');
     
     // Derive the child key
     let derivedNode = hdNode;
     for (const component of pathComponents) {
-      // Check if it's a hardened derivation (which isn't possible with xpubs)
-      if (component.endsWith("'") || component.endsWith("h")) {
-        throw new Error("Cannot perform hardened derivation with an xpub");
-      }
+      // Skip empty components (can happen if path starts or ends with /)
+      if (!component) continue;
       
       const index = parseInt(component, 10);
       if (isNaN(index)) {
         throw new Error(`Invalid path component: ${component}`);
+      }
+      
+      // Double-check that we're not trying to do hardened derivation
+      if (index >= 0x80000000) {
+        throw new Error("Cannot perform hardened derivation with an xpub");
       }
       
       derivedNode = derivedNode.derive(index);
@@ -49,9 +54,38 @@ export function derivePublicKeyFromXpub(xpub, path) {
       error: null
     };
   } catch (error) {
+    console.error(`Error deriving public key from xpub: ${xpub} ${path}`, error);
     return {
       publicKeyBytes: null,
       error: error.message
     };
   }
+}
+
+/**
+ * Extracts the non-hardened suffix of a derivation path
+ * 
+ * @param {string} path - The full derivation path
+ * @returns {string} - Only the non-hardened suffix of the path
+ */
+function extractNonHardenedSuffix(path) {
+  // Normalize the path (remove 'm/' prefix if present)
+  const normalizedPath = path.replace(/^m\//, '');
+  
+  // Split path into components
+  const components = normalizedPath.split('/');
+  
+  // Find the last hardened component
+  let lastHardenedIndex = -1;
+  for (let i = 0; i < components.length; i++) {
+    if (components[i].endsWith("'") || components[i].endsWith("h")) {
+      lastHardenedIndex = i;
+    }
+  }
+  
+  // Extract only the non-hardened components after the last hardened component
+  const nonHardenedComponents = components.slice(lastHardenedIndex + 1);
+  
+  // Join them back into a path
+  return nonHardenedComponents.join('/');
 }

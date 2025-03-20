@@ -1,10 +1,10 @@
 <template>
   <div id="app">
-    <!-- <img alt="Vue logo" src="./assets/logo.png"> -->
     <div class="header-container" v-if="!isAppRoute">
       <AppHeader />
     </div>
     <router-view></router-view>
+    <div id="modal-container" class="modal-container"></div>
   </div>
 </template>
 
@@ -79,35 +79,46 @@ $body-bg: #000;
 $body-color: #fff;
 $medium-grey: #191a19;
 
-// Apply styles to the HTML page
 html {
   background-color: $body-bg;
-  height: 100%; /* Set the HTML height to 100% */
-  overflow-x: hidden; /* Prevent horizontal scrollbar */
-  overflow-y: auto; /* Allow vertical scrollbar */
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 body {
   color: $body-color;
-  margin: 0; /* Remove default margin */
-  height: 100%; /* Changed from min-height to fixed height */
-  display: flex; /* Use flexbox layout */
-  flex-direction: column; /* Arrange elements in a column */
-  overflow-x: hidden; /* Prevent horizontal scrollbar */
-  overflow-y: auto; /* Allow vertical scrollbar */
-  background-color: $body-bg; /* Ensure body has the same background color */
+  margin: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: $body-bg;
 }
 
 #app {
   font-family: Avenir, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  flex-grow: 1; /* Grow to fill the remaining vertical space */
+  flex-grow: 1;
   background-color: $body-bg;
   color: $body-color;
-  height: 100%; /* Ensure app takes full height */
-  overflow-y: auto; /* Allow vertical scrollbar */
-  overflow-x: hidden; /* Prevent horizontal scrollbar */
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  isolation: isolate;
+}
+
+.modal-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+  isolation: isolate;
 }
 
 .header-container {

@@ -36,7 +36,7 @@ export default {
             // Return a promise without awaiting it
             let url = this.getUrl()
             let input = `${url}/explorer/swap`;
-            console.log("Fetching swap info from", input);
+            // console.log("Fetching swap info from", input);
             
             return fetch(input)
                 .then(response => {
@@ -46,7 +46,7 @@ export default {
                     return response.json();
                 })
                 .then(data => {
-                    console.log("Swap info received:", data);
+                    // console.log("Swap info received:", data);
                     return data;
                 })
                 .catch(error => {
@@ -78,7 +78,7 @@ export default {
 
             const response = await fetch(input);
             const data = await response.json();
-            console.log(data)
+            // console.log(data)
             // console.log(JSON.stringify(data))
             // console.log(Object.keys(data)); // Output: ["a", "b", "c"]
             // determine which component to render based on the data
@@ -88,23 +88,23 @@ export default {
             } else if (data.address != null) {
                 this.hashData = data.address;
                 this.componentToRender = 'AddressDetail';
-                console.log("Loading address detail");
+                // console.log("Loading address detail");
             } else if (data.observation != null) {
                 this.hashData = data.observation;
                 this.componentToRender = 'ObservationDetail';
-                console.log("Loading observation detail");
+                // console.log("Loading observation detail");
             } else if (data.peer != null) {
                 this.hashData = data.peer;
                 this.componentToRender = 'PeerInfo';
-                console.log("Loading PeerInfo detail");
+                // console.log("Loading PeerInfo detail");
             } else if (data.peer_node != null) {
                 this.hashData = data.peer_node;
                 this.componentToRender = 'PeerNodeDetail';
-                console.log("Loading PeerNodeDetail detail");
+                // console.log("Loading PeerNodeDetail detail");
             } else if (data.external_txid_info != null) {
                 this.hashData = data.peer_node;
                 this.componentToRender = 'ExternalTxid';
-                console.log("Loading ExternalTxid detail");
+                // console.log("Loading ExternalTxid detail");
             } else {
                 this.hashData = hash;
                 this.componentToRender = 'NotFound';

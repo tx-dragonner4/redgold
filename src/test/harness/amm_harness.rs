@@ -22,7 +22,7 @@ use crate::core::transact::tx_builder_supports::{TxBuilderApiConvert, TxBuilderA
 use crate::integrations::external_network_resources::{ExternalNetworkResourcesImpl, MockExternalResources};
 use core::convert::Infallible;
 use redgold_common_no_wasm::retry;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_rpc_integ::eth::historical_client::EthHistoricalClient;
 use redgold_schema::tx::external_tx::ExternalTimedTransaction;
 use std::path::PathBuf;

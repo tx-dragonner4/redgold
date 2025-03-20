@@ -46,11 +46,13 @@
               <div class="col-md-6">
                 <div class="chart-section p-3 border border-secondary rounded h-100 d-flex flex-column">
                   <PortfolioChart 
+                    :key="'portfolio-chart-' + walletBalance"
                     :timeRanges="timeRanges"
                     :selectedTimeRange="selectedTimeRange"
                     :timeRangeData="timeRangeData"
                     :timeRangeLabels="timeRangeLabels"
                     :currency="currency"
+                    :walletBalance="walletBalance"
                     @update:selectedTimeRange="setTimeRange"
                   />
                   <!-- Key Metrics Summary -->
@@ -117,6 +119,9 @@ export default defineComponent({
     
     // Currency setting (default to USD)
     const currency = ref('USD');
+
+    // Track when the wallet balance changes for reactivity
+    const walletBalance = computed(() => store.getters.getWalletBalance || 0);
     
     // Get portfolios from store
     const portfolios = computed(() => store.getters.getPortfolios);
@@ -204,19 +209,126 @@ export default defineComponent({
     
     const selectedTimeRange = ref('default');
     
-    // Sample data for different time ranges
-    const defaultTimeRangeData = {
-      'default': [30000, 32000, 35000, 34000, 36000, 40000, 42000, 45000, 47000, 48000, 52000, 60000],
-      '1h': [59000, 59200, 59400, 59100, 59300, 59500, 59700, 59600, 59800, 59900, 60000, 60100],
-      '1d': [58000, 58500, 59000, 58800, 59200, 59500, 59300, 59600, 59800, 59700, 59900, 60000],
-      '7d': [55000, 56000, 55500, 56500, 57000, 56800, 57500, 58000, 58500, 59000, 59500, 60000],
-      '1y': [40000, 42000, 41000, 43000, 45000, 47000, 46000, 48000, 50000, 52000, 55000, 60000],
-      '5y': [10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000, 50000, 55000, 58000, 60000]
+    // Generate chart data based on wallet connection status
+    const generateChartData = () => {
+      // If wallet is connected and has a balance, use wallet balance for chart data
+      if (store.getters.isWalletInitialized && store.getters.getWalletAddress && store.getters.getWalletBalance > 0) {
+        const walletBalance = store.getters.getWalletBalance;
+        // Use wallet balance for the final value and generate a reasonable historical progression
+        // This generates a chart that ends at the current wallet balance
+        return {
+          'default': [
+            walletBalance * 0.5, 
+            walletBalance * 0.55, 
+            walletBalance * 0.58, 
+            walletBalance * 0.62, 
+            walletBalance * 0.67, 
+            walletBalance * 0.72, 
+            walletBalance * 0.77, 
+            walletBalance * 0.82, 
+            walletBalance * 0.87, 
+            walletBalance * 0.92, 
+            walletBalance * 0.96, 
+            walletBalance
+          ],
+          '1h': [
+            walletBalance * 0.97, 
+            walletBalance * 0.975, 
+            walletBalance * 0.98, 
+            walletBalance * 0.978, 
+            walletBalance * 0.982, 
+            walletBalance * 0.985, 
+            walletBalance * 0.987, 
+            walletBalance * 0.989, 
+            walletBalance * 0.992, 
+            walletBalance * 0.996, 
+            walletBalance * 0.998, 
+            walletBalance
+          ],
+          '1d': [
+            walletBalance * 0.93, 
+            walletBalance * 0.94, 
+            walletBalance * 0.945, 
+            walletBalance * 0.942, 
+            walletBalance * 0.948, 
+            walletBalance * 0.955, 
+            walletBalance * 0.952, 
+            walletBalance * 0.96, 
+            walletBalance * 0.97, 
+            walletBalance * 0.98, 
+            walletBalance * 0.99, 
+            walletBalance
+          ],
+          '7d': [
+            walletBalance * 0.85, 
+            walletBalance * 0.87, 
+            walletBalance * 0.86, 
+            walletBalance * 0.88, 
+            walletBalance * 0.9, 
+            walletBalance * 0.89, 
+            walletBalance * 0.92, 
+            walletBalance * 0.94, 
+            walletBalance * 0.96, 
+            walletBalance * 0.98, 
+            walletBalance * 0.99, 
+            walletBalance
+          ],
+          '1y': [
+            walletBalance * 0.65, 
+            walletBalance * 0.68, 
+            walletBalance * 0.66, 
+            walletBalance * 0.7, 
+            walletBalance * 0.75, 
+            walletBalance * 0.78, 
+            walletBalance * 0.76, 
+            walletBalance * 0.8, 
+            walletBalance * 0.85, 
+            walletBalance * 0.9, 
+            walletBalance * 0.95, 
+            walletBalance
+          ],
+          '5y': [
+            walletBalance * 0.15, 
+            walletBalance * 0.25, 
+            walletBalance * 0.35, 
+            walletBalance * 0.45, 
+            walletBalance * 0.5, 
+            walletBalance * 0.6, 
+            walletBalance * 0.65, 
+            walletBalance * 0.75, 
+            walletBalance * 0.85, 
+            walletBalance * 0.9, 
+            walletBalance * 0.95, 
+            walletBalance
+          ]
+        };
+      } else {
+        // Demo data when wallet is not connected or has no balance
+        return {
+          'default': [30000, 32000, 35000, 34000, 36000, 40000, 42000, 45000, 47000, 48000, 52000, 60000],
+          '1h': [59000, 59200, 59400, 59100, 59300, 59500, 59700, 59600, 59800, 59900, 60000, 60100],
+          '1d': [58000, 58500, 59000, 58800, 59200, 59500, 59300, 59600, 59800, 59700, 59900, 60000],
+          '7d': [55000, 56000, 55500, 56500, 57000, 56800, 57500, 58000, 58500, 59000, 59500, 60000],
+          '1y': [40000, 42000, 41000, 43000, 45000, 47000, 46000, 48000, 50000, 52000, 55000, 60000],
+          '5y': [10000, 15000, 20000, 25000, 30000, 35000, 40000, 45000, 50000, 55000, 58000, 60000]
+        };
+      }
     };
     
-    // Use store's chartData if available, otherwise use default data
+    // Use store's chartData if available, otherwise generate data based on wallet status
+    // This now directly depends on walletBalance for reactivity
     const timeRangeData = computed(() => {
-      return store.state.chartData || defaultTimeRangeData;
+      // This will force the computed property to re-evaluate when wallet balance changes
+      const currentBalance = walletBalance.value;
+      console.log('Updating chart data with wallet balance:', currentBalance);
+      
+      // Only use store's chartData when in demo mode (no wallet or demo not disabled)
+      if (!store.getters.isWalletInitialized || !store.getters.getWalletAddress || !store.getters.isDemoDisabled) {
+        return store.state.chartData;
+      }
+      
+      // Otherwise, generate dynamic data based on the current wallet balance
+      return generateChartData();
     });
     
     // Time range labels
@@ -351,7 +463,7 @@ export default defineComponent({
 <style scoped>
 /* Dashboard main section */
 .dashboard-main {
-  margin-bottom: 2rem;
+  /* margin-bottom: 2rem; */
 }
 
 .balance-section, .chart-section {

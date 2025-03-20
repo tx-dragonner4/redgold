@@ -23,7 +23,7 @@ use redgold_common::flume_send_help::{Channel, RecvAsyncErrorInfo};
 use redgold_common_no_wasm::cmd::run_cmd;
 use redgold_common_no_wasm::output_handlers::{self, log_handler};
 use redgold_common_no_wasm::ssh_like::{ToSSHDeploy, SSHOrCommandLike};
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_data::data_store::DataStore;
 use redgold_keys::address_support::AddressSupport;
 use redgold_keys::btc::btc_wallet::SingleKeyBitcoinWallet;

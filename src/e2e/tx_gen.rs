@@ -1,7 +1,7 @@
 // use crate::genesis::create_test_genesis_transaction;
 use crate::schema::structs::{Transaction, UtxoEntry};
 use itertools::Itertools;
-use redgold_common_no_wasm::tx_new::TransactionBuilderSupport;
+use redgold_schema::tx_new::TransactionBuilderSupport;
 use redgold_keys::transaction_support::{InputSupport, TransactionSupport};
 use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::KeyPair;

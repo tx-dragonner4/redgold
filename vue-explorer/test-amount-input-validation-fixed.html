@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amount Input Validation Test</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #121212;
+      color: #f5f5f5;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 20px;
+    }
+    .test-container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background-color: #1e1e1e;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+    .form-control {
+      background-color: #2a2a2a;
+      border-color: #444;
+      color: #fff;
+    }
+    .form-control:focus {
+      background-color: #333;
+      color: #fff;
+      border-color: #b8860b;
+      box-shadow: 0 0 0 0.25rem rgba(184, 134, 11, 0.25);
+    }
+    .input-group-text {
+      background-color: #2a2a2a;
+      border-color: #444;
+      color: #fff;
+    }
+    .btn-outline-primary {
+      color: #b8860b !important;
+      border-color: #b8860b !important;
+    }
+    .btn-outline-primary.active {
+      background-color: #b8860b !important;
+      color: white !important;
+    }
+    .btn-xs {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.3rem;
+      line-height: 1.2;
+    }
+    .btn-outline-primary:hover {
+      background-color: rgba(184, 134, 11, 0.1) !important;
+    }
+    .error-text {
+      color: #ff5757;
+      font-size: 0.85rem;
+      margin-top: 5px;
+    }
+    h1 {
+      color: #b8860b;
+      margin-bottom: 20px;
+    }
+    .mt-4 {
+      margin-top: 1.5rem !important;
+    }
+    .wallet-balance {
+      background-color: #2a2a2a;
+      padding: 10px 15px;
+      border-radius: 5px;
+      margin-bottom: 15px;
+      border-left: 4px solid #b8860b;
+    }
+    .test-case {
+      background-color: #2a2a2a;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 15px 0;
+    }
+    .test-description {
+      margin-bottom: 10px;
+      font-weight: bold;
+      color: #b8860b;
+    }
+  </style>
+</head>
+<body>
+  <div class="test-container">
+    <h1>Amount Input Validation Test</h1>
+    
+    <div class="wallet-balance">
+      <p class="mb-0"><strong>Test Wallet Balance:</strong> 100 RDG ($10,000 USD)</p>
+    </div>
+    
+    <div id="app">
+      <div class="test-case">
+        <div class="test-description">Testing Amount Input with Balance Validation</div>
+        
+        <p>Enter amounts to test validation (Fixed validation will show error when amount > 100 RDG)</p>
+        
+        <div class="row">
+          <div class="col pe-1">
+            <div class="input-group">
+              <input 
+                type="text" 
+                class="form-control" 
+                id="usdInput"
+                placeholder="0.00"
+                min="0"
+              />
+              <span class="input-group-text">USD</span>
+            </div>
+          </div>
+          <div class="col ps-1">
+            <div class="input-group">
+              <input 
+                type="text" 
+                class="form-control" 
+                id="rdgInput"
+                placeholder="0.000000"
+                min="0"
+              />
+              <span class="input-group-text">RDG</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="quick-amount-buttons d-flex flex-wrap gap-1 mt-2">
+          <button class="btn btn-xs btn-outline-primary usd-btn" data-amount="1">$1</button>
+          <button class="btn btn-xs btn-outline-primary usd-btn" data-amount="10">$10</button>
+          <button class="btn btn-xs btn-outline-primary usd-btn" data-amount="100">$100</button>
+          <button class="btn btn-xs btn-outline-primary usd-btn" data-amount="1000">$1,000</button>
+          <button class="btn btn-xs btn-outline-primary usd-btn" data-amount="10000">$10,000</button>
+          <button class="btn btn-xs btn-outline-primary usd-btn" data-amount="15000">$15,000</button>
+        </div>
+        
+        <div class="error-text mt-2" id="errorText"></div>
+        
+        <div class="mt-3">
+          <button class="btn btn-primary" id="validateBtn">Validate Amount</button>
+        </div>
+      </div>
+      
+      <div class="test-case">
+        <div class="test-description">Explanation of Fixed Behavior:</div>
+        <div>
+          <p>
+            The issue was in the SendModal.vue validation function. It didn't account for the fact that the amount value stored by AmountInput is always in RDG units.
+          </p>
+          <p>
+            The fix added a comment and clarified that no denomination conversion is needed in the validation check because the AmountInput component already handles converting values to RDG units before passing them to the parent component.
+          </p>
+          <p>With the fix, users now correctly see the "Insufficient balance" error when they try to send an amount that exceeds their wallet balance (100 RDG or $10,000 USD in this test).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const usdInput = document.getElementById('usdInput');
+      const rdgInput = document.getElementById('rdgInput');
+      const errorText = document.getElementById('errorText');
+      const validateBtn = document.getElementById('validateBtn');
+      const walletBalance = 100; // 100 RDG
+      
+      let activeField = null;
+      
+      // USD to RDG exchange rate (100 USD = 1 RDG)
+      const usdToRdg = (usdAmount) => {
+        return parseFloat(usdAmount) / 100;
+      };
+      
+      const rdgToUsd = (rdgAmount) => {
+        return parseFloat(rdgAmount) * 100;
+      };
+      
+      // Format functions
+      const formatUsdValue = (value) => {
+        if (!value || isNaN(parseFloat(value))) return '';
+        return parseFloat(value).toFixed(2);
+      };
+      
+      const formatRdgValue = (value) => {
+        if (!value || isNaN(parseFloat(value))) return '';
+        return parseFloat(value).toFixed(6);
+      };
+      
+      // Handle USD input
+      usdInput.addEventListener('input', (e) => {
+        activeField = 'usd';
+        let inputValue = e.target.value;
+        
+        // Update RDG field in real-time
+        if (inputValue && !isNaN(parseFloat(inputValue))) {
+          const rdgValue = usdToRdg(inputValue);
+          rdgInput.value = formatRdgValue(rdgValue);
+        } else {
+          rdgInput.value = '';
+        }
+      });
+      
+      // Handle RDG input
+      rdgInput.addEventListener('input', (e) => {
+        activeField = 'rdg';
+        let inputValue = e.target.value;
+        
+        // Update USD field in real-time
+        if (inputValue && !isNaN(parseFloat(inputValue))) {
+          const usdValue = rdgToUsd(inputValue);
+          usdInput.value = formatUsdValue(usdValue);
+        } else {
+          usdInput.value = '';
+        }
+      });
+      
+      // Handle USD buttons
+      document.querySelectorAll('.usd-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const amount = parseFloat(e.target.dataset.amount);
+          usdInput.value = formatUsdValue(amount);
+          rdgInput.value = formatRdgValue(usdToRdg(amount));
+          
+          // Remove active class from all buttons
+          document.querySelectorAll('.usd-btn').forEach(b => {
+            b.classList.remove('active');
+          });
+          
+          // Add active class to clicked button
+          e.target.classList.add('active');
+        });
+      });
+      
+      // Validate amount
+      validateBtn.addEventListener('click', () => {
+        errorText.textContent = '';
+        
+        // Get values
+        const rdgAmount = parseFloat(rdgInput.value);
+        
+        if (!rdgAmount) {
+          errorText.textContent = 'Amount is required';
+          return;
+        }
+        
+        if (isNaN(rdgAmount) || rdgAmount <= 0) {
+          errorText.textContent = 'Amount must be greater than 0';
+          return;
+        }
+        
+        // Validate against wallet balance (Fixed validation)
+        // Important: No need to convert amount since rdgAmount is already in RDG
+        if (rdgAmount > walletBalance) {
+          errorText.textContent = 'Insufficient balance';
+          return;
+        }
+        
+        errorText.textContent = 'Validation passed! ✓';
+        errorText.style.color = '#4caf50';
+      });
+    });
+  </script>
+</body>
+</html>
