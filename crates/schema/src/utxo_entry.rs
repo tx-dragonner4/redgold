@@ -87,6 +87,7 @@ impl UtxoEntry {
         let mut input = Input::default();
         input.utxo_id =  self.utxo_id.clone();
         input.output = self.output.clone();
+        input.address = self.address().ok().cloned();
         input
     }
 

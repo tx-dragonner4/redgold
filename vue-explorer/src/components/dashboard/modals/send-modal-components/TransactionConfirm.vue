@@ -1,6 +1,15 @@
 <template>
   <div class="transaction-confirm">
-    <div v-if="status === 'pending'" class="text-center">
+    <div v-if="status === 'ready'" class="text-center">
+      <div class="success-icon mb-3">
+        <i class="bi bi-check-circle-fill text-success" style="font-size: 3rem;"></i>
+      </div>
+      <h5 class="mb-3">Transaction Signed Successfully!</h5>
+      <p>Your transaction has been signed and is ready to broadcast.</p>
+      <p>Click the "Broadcast Transaction" button below to send it to the network.</p>
+    </div>
+
+    <div v-else-if="status === 'pending'" class="text-center">
       <div class="spinner-border text-primary mb-3" role="status">
         <span class="visually-hidden">Loading...</span>
       </div>
@@ -51,7 +60,7 @@ export default defineComponent({
     status: {
       type: String,
       default: 'pending',
-      validator: (value) => ['pending', 'success', 'error'].includes(value)
+      validator: (value) => ['ready', 'pending', 'success', 'error'].includes(value)
     },
     transactionHash: {
       type: String,

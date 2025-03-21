@@ -16,6 +16,8 @@ enum SignatureType {
   EcdsaBitcoinSignMessageHardware = 1;
   // The raw RSV signature outputs, used for ETH compatibility.
   ECDSARecoverable = 2;
+  // personal_sign signature format, which prefixes the message with "\x19Ethereum Signed Message:\n" + message.length
+  EcdsaEthereumMessageSign = 3;
 }
 
 message RsvSignature {

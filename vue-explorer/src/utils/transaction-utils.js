@@ -67,13 +67,10 @@ export function prepareTransaction(recipientAddress, amount, fee, senderAddress 
       fee
     );
 
+    console.log('prepareTransaction result:', result);
+
     // Parse the result since it's a JSON string
     const parsedResult = JSON.parse(result);
-    
-    // Check for error code in response
-    if (parsedResult.code) {
-      return { code: parsedResult.code, message: parsedResult.message || 'Transaction preparation failed' };
-    }
 
     return parsedResult;
   } catch (error) {
@@ -83,35 +80,79 @@ export function prepareTransaction(recipientAddress, amount, fee, senderAddress 
 }
 
 /**
- * Signs a transaction with the specified key
- * @param {Object} params - Signing parameters
- * @param {Object|string} params.transaction - The transaction object or JSON string
- * @param {string} params.keyName - The name of the key to sign with
- * @returns {Object} - The signed transaction or error
+ * Gets the message to sign for a transaction
+ * @param {string} walletAddress - The wallet address
+ * @returns {Object} - The message to sign or error
  */
-export function signTransaction(params) {
+export async function getSignMessage(walletAddress) {
   try {
-    const { transaction, keyName } = params;
-    
-    // Convert transaction to string if it's an object
-    const txJson = typeof transaction === 'string' 
-      ? transaction 
-      : JSON.stringify(transaction);
-    
     if (!window.redgoldWasm) {
       console.error('WASM not initialized');
       return { success: false, error: 'WASM not initialized' };
     }
-    const result = window.redgoldWasm.sign_transaction(txJson, keyName);
-    
-    // Parse the result
+    const result = window.redgoldWasm.get_sign_transaction_details(walletAddress);
     const parsed = JSON.parse(result);
     
     if (parsed.error) {
       return { success: false, error: parsed.error };
     }
     
-    return { success: true, transaction: parsed };
+    return { success: true, messageToSign: parsed.message_to_sign };
+  } catch (error) {
+    console.error('Error getting sign message:', error);
+    return { success: false, error: error.message || 'Unknown error getting sign message' };
+  }
+}
+
+/**
+ * Signs a transaction with Metamask
+ * @param {Object} params - Signing parameters
+ * @param {string} params.messageToSign - The message to sign
+ * @param {string} params.walletAddress - The wallet address
+ * @returns {Object} - The signature or error
+ */
+export async function signTransaction(params) {
+  try {
+    const { messageToSign, walletAddress } = params;
+    
+    if (!window.ethereum) {
+      return { success: false, error: 'Metamask not found' };
+    }
+
+    try {
+      // Request account access if needed
+      await window.ethereum.request({ method: 'eth_requestAccounts' });
+      
+      // Sign the message
+      const signature = await window.ethereum.request({
+        method: 'personal_sign',
+        params: [messageToSign, walletAddress],
+      });
+      
+      console.log('MetaMask signature data:', {
+        signature,
+        messageToSign,
+        signatureType: 'MetaMask personal_sign',
+        signatureLength: signature.length,
+        hexSignature: signature
+      });
+      
+      // Affix the signature using WASM
+      const affixResult = window.redgoldWasm.affix_metamask_signature(signature, walletAddress);
+      const parsedAffixResult = JSON.parse(affixResult);
+      
+      if (parsedAffixResult) {
+        return { success: false, error: parsedAffixResult.message };
+      }
+      
+      return { 
+        success: true, 
+        signature,
+        messageToSign 
+      };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
   } catch (error) {
     console.error('Error signing transaction:', error);
     return { success: false, error: error.message || 'Unknown error signing transaction' };

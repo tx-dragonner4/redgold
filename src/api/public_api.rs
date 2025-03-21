@@ -12,7 +12,7 @@ use rand::rngs::OsRng;
 use rand::RngCore;
 use redgold_common::flume_send_help::{new_channel, RecvAsyncErrorInfo, SendErrorInfo};
 use redgold_schema::structs::{AboutNodeRequest, AboutNodeResponse, AddressInfo, FaucetRequest, FaucetResponse, HashSearchRequest, HashSearchResponse, NetworkEnvironment, Seed, SupportedCurrency};
-use redgold_schema::message::{Response as RResponse};
+use redgold_schema::message::Response as RResponse;
 use redgold_schema::message::Request;
 use redgold_schema::transaction::rounded_balance_i64;
 use redgold_schema::{empty_public_request, empty_public_response, from_hex, structs, RgResult, SafeOption};
@@ -30,7 +30,7 @@ use crate::api::client::rest;
 use crate::api::explorer::server::{extract_ip, process_origin};
 use crate::api::faucet::faucet_request;
 use crate::api::hash_query::hash_query;
-use crate::api::v1::v1_api_routes;
+use crate::api::v1::v1_api;
 use crate::api::warp_helpers::as_warp_json_response;
 use crate::api::{about, explorer};
 use crate::core::internal_message::{PeerMessage, TransactionMessage};
@@ -415,9 +415,25 @@ pub async fn run_server(relay: Relay) -> Result<(), ErrorInfo>{
         // .or(explorer_hash)
         // .or(explorer_recent)
         .or(explorer::server::explorer_specific_routes(relay2.clone()))
-        .or(v1_api_routes(relay_arc))
+        .or(v1_api::v1_api_routes(relay_arc))
         .or(api_doc)
-        .or(home);
+        .or(home)
+        .with(warp::cors()
+            .allow_any_origin()
+            .allow_headers(vec![
+                "Content-Type",
+                "Authorization",
+                "Accept",
+                "Origin",
+                "X-Requested-With",
+            ])
+            .allow_methods(&[
+                warp::http::Method::GET,
+                warp::http::Method::POST,
+                warp::http::Method::PUT,
+                warp::http::Method::DELETE,
+                warp::http::Method::OPTIONS,
+            ])); // Apply more permissive CORS middleware;
 
     // Create a warp Service using the filter
     // Create the server

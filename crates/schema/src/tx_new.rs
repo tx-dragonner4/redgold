@@ -1,7 +1,8 @@
 use rand::Rng;
 use crate::conf::node_config::NodeConfig;
+use crate::seeds::get_seeds_by_env;
 use crate::struct_metadata_new;
-use crate::structs::{Transaction, TransactionOptions, TransactionType};
+use crate::structs::{NetworkEnvironment, Transaction, TransactionOptions, TransactionType};
 use crate::tx::tx_builder::TransactionBuilder;
 
 pub trait TxRandomSaltNew {
@@ -46,6 +47,29 @@ impl TransactionBuilderSupport for TransactionBuilder {
             input_addresses: vec![],
             input_addresses_descriptors: vec![],
             zero_fee_requested: false,
+        };
+        s.with_network(&network);
+        s
+    }
+}
+
+
+impl TransactionBuilder {
+    pub fn new_from_network_config(network: &NetworkEnvironment) -> Self {
+        let tx = Transaction::new_blank();
+        let fee_addrs = vec![];
+        let mut s = Self {
+            transaction: tx,
+            utxos: vec![],
+            used_utxos: vec![],
+            used_utxo_ids: vec![],
+            network: Some(network.clone()),
+            nc: None,
+            fee_addrs,
+            allow_bypass_fee: true,
+            input_addresses: vec![],
+            input_addresses_descriptors: vec![],
+            zero_fee_requested: true,
         };
         s.with_network(&network);
         s

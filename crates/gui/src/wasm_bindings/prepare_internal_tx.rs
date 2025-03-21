@@ -66,12 +66,12 @@ pub fn prepare_transaction_inner(
     info!("Parsed addresses");
     let network = get_network_environment_js()?;
     info!("Creating node config");
-    let nc = NodeConfig::default();
-    info!("Checking network");
-    nc.network == network;
+    // let nc = NodeConfig::default();
+    // info!("Checking network");
+    // nc.network == network;
 
     info!("Creating transaction builder");
-    let mut builder = TransactionBuilder::new(&nc);
+    let mut builder = TransactionBuilder::new_from_network_config(&network);
 
     info!("Getting utxos");
     let utxos = get_utxos_for(source)?;

@@ -30,6 +30,8 @@ serde_json = {workspace = true}
 itertools = {workspace = true}
 sha3 = {workspace = true}
 ethers = "=2.0.14"
+secp256k1 = { version = "0.28.0", features = ["recovery", "global-context", "rand-std"] }
+k256 = { version = "0.13.3", features = ["ecdsa"] }
 #ethers-etherscan = "2.0.13"
 #foundry-block-explorers = "0.2.3"
 #alloy-chains = "0.1.12"
@@ -87,4 +89,3 @@ sequoia-openpgp = { version = "1.21.2" }
 
 #[features]
 #gpg = ["sequoia-openpgp"]
-

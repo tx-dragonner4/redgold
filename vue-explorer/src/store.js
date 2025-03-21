@@ -5,6 +5,7 @@ export const store = createStore({
     state: {
         preparedTransaction: null, // Prepared transaction waiting to be signed
         signedTransaction: null, // Signed transaction waiting to be broadcast
+        transactionSignature: null, // Ethereum signature of the transaction
         btcExchangeRate: 30000.0, // Default value
         ethExchangeRate: 2000.0, // Default value
         wasm: null, // WASM module instance
@@ -316,6 +317,9 @@ export const store = createStore({
         },
         setSignedTransaction(state, tx) {
             state.signedTransaction = tx;
+        },
+        setTransactionSignature(state, signature) {
+            state.transactionSignature = signature;
         },
         
         // WebSocket mutations

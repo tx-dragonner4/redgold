@@ -87,27 +87,35 @@ impl ProofSupport for Proof {
 
     fn verify_inner(&self, hash: &Hash) -> RgResult<()> {
         let sig = self.signature.safe_get()?;
-        let verify_hash = match sig.signature_type {
+        match sig.signature_type {
             // SignatureType::Ecdsa
             0 => {
-                hash.raw_bytes()?
+                let verify_hash = hash.raw_bytes()?;
+                util::verify(&verify_hash, &self.signature_bytes()?, &self.public_key_direct_bytes()?)
             }
             // SignatureType::EcdsaBitcoinSignMessageHardware
             1 => {
-                btc::bitcoin_message_signer::prepare_message_sign_hash(&hash)
+                let verify_hash = btc::bitcoin_message_signer::prepare_message_sign_hash(&hash);
+                util::verify(&verify_hash, &self.signature_bytes()?, &self.public_key_direct_bytes()?)
+            }
+            // SignatureType::MetaMaskPersonalSign
+            3 => {
+                let message = String::from_utf8(hash.raw_bytes()?)
+                    .map_err(|_| error_info("Invalid UTF-8 in hash for MetaMask signature"))?;
+                let signature = hex::encode(self.signature_bytes()?);
+                let public_key = hex::encode(self.public_key_direct_bytes()?);
+                let recovered_key = crate::eth::metamask::recover_metamask_public_key(&message, &signature)?;
+                if recovered_key != self.public_key_direct_bytes()? {
+                    return Err(error_info("MetaMask signature verification failed: public key mismatch"));
+                }
+                Ok(())
             }
             _ => {
-                return Err(error_info(
-                    "Invalid signature type",
-                ));
+                Err(error_info("Invalid signature type"))
             }
-        };
-        return util::verify(&verify_hash, &self.signature_bytes()?, &self.public_key_direct_bytes()?);
+        }
     }
-
 }
-
-
 
 #[cfg(test)]
 mod test {
@@ -118,31 +126,29 @@ mod test {
     use crate::util::public_key_ser;
 
     #[test]
-fn verify_single_signature_proof() {
-    let tc = TestConstants::new();
+    fn verify_single_signature_proof() {
+        let tc = TestConstants::new();
 
-    let proof = Proof::new(&tc.rhash_1, &tc.secret, &tc.public);
-    assert!(proof.verify_signature_only(&tc.rhash_1).is_ok());
+        let proof = Proof::new(&tc.rhash_1, &tc.secret, &tc.public);
+        assert!(proof.verify_signature_only(&tc.rhash_1).is_ok());
+    }
+
+    #[test]
+    fn verify_invalid_single_signature_proof() {
+        let tc = TestConstants::new();
+        let mut proof = Proof::new(&tc.rhash_1, &tc.secret, &tc.public);
+        proof.signature = signature_data(tc.hash_vec.clone());
+        assert!(proof.verify_signature_only( &tc.rhash_1).is_err());
+    }
+
+    #[test]
+    fn verify_invalid_key_single_signature_proof() {
+        let tc = TestConstants::new();
+        let mut proof = Proof::new(&tc.rhash_1, &tc.secret, &tc.public);
+        proof.public_key = public_key_ser(&tc.public2);
+        assert!(proof.verify_signature_only(&tc.rhash_1).is_err());
+    }
 }
-
-#[test]
-fn verify_invalid_single_signature_proof() {
-    let tc = TestConstants::new();
-    let mut proof = Proof::new(&tc.rhash_1, &tc.secret, &tc.public);
-    proof.signature = signature_data(tc.hash_vec.clone());
-    assert!(proof.verify_signature_only( &tc.rhash_1).is_err());
-}
-
-#[test]
-fn verify_invalid_key_single_signature_proof() {
-    let tc = TestConstants::new();
-    let mut proof = Proof::new(&tc.rhash_1, &tc.secret, &tc.public);
-    proof.public_key = public_key_ser(&tc.public2);
-    assert!(proof.verify_signature_only(&tc.rhash_1).is_err());
-}
-
-}
-
 
 pub trait PublicKeySupport {
     fn validate(&self) -> Result<&Self, ErrorInfo>;
@@ -153,7 +159,6 @@ pub trait PublicKeySupport {
 }
 
 impl PublicKeySupport for structs::PublicKey {
-
     fn validate(&self) -> Result<&Self, ErrorInfo> {
         let _ = self.to_lib_ecdsa_public_key()?;
         Ok(self)
@@ -191,6 +196,4 @@ impl PublicKeySupport for structs::PublicKey {
         hm.insert(SupportedCurrency::Bitcoin, btc);
         Ok(hm)
     }
-
 }
-

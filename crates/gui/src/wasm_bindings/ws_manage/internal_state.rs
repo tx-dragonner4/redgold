@@ -58,6 +58,24 @@ pub fn get_utxos_for(source: Address) -> RgResult<Vec<UtxoEntry>> {
     ret
 }
 
+pub fn get_transaction() -> RgResult<Transaction> {
+    DATA_STATE.with(|state| {
+        state.lock()
+        .map_err(|e| "Lock error".to_error_info())
+        .and_then(|mut a: std::sync::MutexGuard<'_, Option<TestData>>| {
+            if let Some(test_data) = a.as_mut() {
+                if let Some(tx) = test_data.tx.as_ref() {
+                    Ok(tx.clone())
+                } else {
+                    "Missing transaction".to_error()
+                }
+            } else {
+                "Missing state".to_error()
+            }
+        })
+    })
+}
+
 
 pub fn set_transaction(tx: Transaction) -> RgResult<()> {
     let mut ret = "No state found".to_error();

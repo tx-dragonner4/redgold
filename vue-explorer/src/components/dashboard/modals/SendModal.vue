@@ -80,7 +80,8 @@
             :amount="amount"
             :fee="getCurrentFee()"
             :availableBalance="availableBalance"
-            :transactionHash="transactionHash"
+            :messageToSign="messageToSign"
+            :signature="signature"
             :error="generalError"
             :truncateAddress="truncateAddress"
           />
@@ -112,21 +113,37 @@
         
         <div v-if="currentStage === 1">
           <button type="button" class="btn btn-secondary me-2" @click="currentStage = 0">Back</button>
-          <button type="button" class="btn btn-primary" @click="signTransaction">Sign Transaction</button>
+          <button type="button" class="btn continue-button" @click="signTransaction">Sign Transaction</button>
         </div>
         
         <div v-if="currentStage === 2">
           <button 
             type="button" 
             class="btn btn-secondary me-2" 
+            @click="currentStage = 1"
+            v-if="transactionStatus === 'ready'"
+          >
+            Back
+          </button>
+          <button 
+            type="button" 
+            class="btn continue-button" 
+            @click="broadcastTx"
+            v-if="transactionStatus === 'ready'"
+          >
+            {{ transactionStatus === 'pending' || transactionStatus === 'broadcasting' ? 'Broadcasting...' : 'Broadcast Transaction' }}
+          </button>
+          <button 
+            type="button" 
+            class="btn btn-secondary me-2" 
             @click="close"
-            v-if="transactionStatus !== 'pending'"
+            v-if="transactionStatus !== 'pending' && transactionStatus !== 'ready' && transactionStatus !== 'broadcasting'"
           >
             Close
           </button>
           <button 
             type="button" 
-            class="btn btn-primary" 
+            class="btn continue-button" 
             @click="viewTransaction"
             v-if="transactionStatus === 'success'"
           >
@@ -149,7 +166,8 @@ import {
   broadcastTransaction,
   getTransactionFeePresets,
   estimateConfirmationTime,
-  formatAddress
+  formatAddress,
+  getSignMessage
 } from '../../../utils/transaction-utils.js';
 import { getInternalSavedAddresses } from '../../../utils/wallet-connect.js';
 import { formatCurrencyAbbreviated } from '../../../utils/app-utils.js';
@@ -290,6 +308,13 @@ export default defineComponent({
         recipientAddress: '',
         newAddressName: ''
       };
+      messageToSign.value = '';
+      signature.value = '';
+      preparedTransaction.value = null;
+      signedTransaction.value = null;
+      store.commit('setPreparedTransaction', null);
+      store.commit('setSignedTransaction', null);
+      store.commit('setTransactionSignature', null);
     };
     
     const truncateAddress = formatAddress;
@@ -404,12 +429,13 @@ export default defineComponent({
           store.getters.getWalletAddress
         );
         
-        if (result.code) {
+        if (result) {
           generalError.value = result.message || 'Failed to prepare transaction';
           return;
         }
         
         store.commit('setPreparedTransaction', result);
+        preparedTransaction.value = result;
         
         if (saveAddress.value && newAddressName.value) {
           const newAddress = {
@@ -426,19 +452,47 @@ export default defineComponent({
         }
         
         currentStage.value = 1;
+        
+        try {
+          // Get message to sign immediately when entering sign stage
+          const msgResult = await getSignMessage(store.getters.getWalletAddress);
+          if (!msgResult.success) {
+            generalError.value = msgResult.error || 'Failed to get message to sign';
+            return;
+          }
+          messageToSign.value = msgResult.messageToSign;
+        } catch (error) {
+          generalError.value = error.message || 'Failed to get message to sign';
+          console.error('Error getting sign message:', error);
+          return;
+        }
       } catch (error) {
         generalError.value = error.message || 'Failed to prepare transaction';
         console.error('Error preparing transaction:', error);
       }
     };
     
+    const signature = ref('');
+    const messageToSign = ref('');
+    
     const signTx = async () => {
       try {
         generalError.value = '';
+        transactionStatus.value = '';
         
-        const result = signTransaction({
-          transaction: preparedTransaction.value,
-          keyName: 'default'
+        // Get message to sign
+        const msgResult = await getSignMessage(store.getters.getWalletAddress);
+        if (!msgResult.success) {
+          generalError.value = msgResult.error || 'Failed to get message to sign';
+          return;
+        }
+        
+        messageToSign.value = msgResult.messageToSign;
+        
+        // Sign with Metamask
+        const result = await signTransaction({
+          messageToSign: messageToSign.value,
+          walletAddress: store.getters.getWalletAddress
         });
         
         if (!result.success) {
@@ -446,33 +500,88 @@ export default defineComponent({
           return;
         }
         
-        signedTransaction.value = result.transaction;
-        transactionHash.value = result.transaction.hash || 'unknown';
+        signature.value = result.signature;
+        store.commit('setTransactionSignature', signature.value);
         
+        // Create signed transaction
+        signedTransaction.value = {
+          ...preparedTransaction.value,
+          signature: signature.value
+        };
+        store.commit('setSignedTransaction', signedTransaction.value);
+        
+        transactionStatus.value = 'ready';
         currentStage.value = 2;
-        
-        broadcastTx();
       } catch (error) {
         generalError.value = error.message || 'Failed to sign transaction';
         console.error('Error signing transaction:', error);
       }
     };
     
+    const getApiUrl = () => {
+      const hostname = window.location.hostname || 'localhost';
+      
+      let baseUrl = "https://api.redgold.io";
+      if (hostname.includes('dev') || hostname.includes('localhost')) {
+        baseUrl = "https://dev.api.redgold.io";
+      } else if (hostname.includes('staging')) {
+        baseUrl = "https://staging.api.redgold.io";
+      } else if (hostname.includes('test')) {
+        baseUrl = "https://test.api.redgold.io";
+      }
+
+      return `${baseUrl}/request`;
+    };
+
     const broadcastTx = async () => {
       try {
         transactionStatus.value = 'pending';
         generalError.value = '';
         
-        const result = broadcastTransaction(signedTransaction.value);
-        
-        if (!result.success) {
+        // Get transaction request from WASM
+        const requestPayload = window.redgoldWasm.get_transaction_request();
+        if (!requestPayload) {
           transactionStatus.value = 'error';
-          generalError.value = result.error || 'Failed to broadcast transaction';
+          generalError.value = 'Failed to prepare transaction request';
+          return;
+        }
+
+        console.log('Broadcasting transaction request:', requestPayload);
+
+        // Update UI to show broadcasting state
+        transactionStatus.value = 'broadcasting';
+        
+        // Make request to API endpoint
+        const apiUrl = getApiUrl();
+        console.log('Using API URL:', apiUrl);
+        
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(requestPayload)
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('Transaction broadcast failed:', errorText);
+          transactionStatus.value = 'error';
+          generalError.value = 'Failed to submit transaction';
+          return;
+        }
+
+        const responseData = await response.json();
+        console.log('Transaction broadcast response:', responseData);
+        
+        if (responseData.error) {
+          transactionStatus.value = 'error';
+          generalError.value = responseData.error;
           return;
         }
         
         transactionStatus.value = 'success';
-        transactionHash.value = result.hash || transactionHash.value;
+        transactionHash.value = responseData.hash;
         
         emit('transaction-complete', {
           hash: transactionHash.value,
@@ -481,7 +590,7 @@ export default defineComponent({
             : amount.value),
           fee: getCurrentFee(),
           recipient: recipientAddress.value,
-          timestamp: result.timestamp || Date.now()
+          timestamp: responseData.timestamp || Date.now()
         });
         
         if (store.state.walletBalance !== undefined) {
@@ -581,12 +690,16 @@ export default defineComponent({
       formatBalance,
       prepareTransaction: prepareTx,
       signTransaction: signTx,
+      broadcastTx,
       copyAddressToClipboard,
       copyHash,
       viewTransaction,
       validateAmount,
       rdgToUsd,
-      formatCurrencyAbbreviated
+      formatCurrencyAbbreviated,
+      messageToSign,
+      signature,
+      signedTransaction
     };
   }
 });

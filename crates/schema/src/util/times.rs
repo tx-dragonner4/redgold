@@ -1,10 +1,30 @@
 use chrono::{DateTime, Local, TimeZone, Utc};
 
+// TODO: feature flag for JS vs. extism.
 pub fn current_time_millis() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as i64
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::prelude::*;
+        
+        #[wasm_bindgen]
+        extern "C" {
+            type Date;
+            #[wasm_bindgen(static_method_of = Date)]
+            fn now() -> f64;
+        }
+        
+        Date::now() as i64
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let rust_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+
+        rust_time
+    }
 }
 
 pub trait ToTimeString {

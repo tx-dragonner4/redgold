@@ -1,7 +1,7 @@
 <template>
   <div class="transaction-review">
     <div class="alert alert-info mb-4">
-      Please review your transaction details before signing.
+      Please review your transaction details before signing
     </div>
     
     <div class="transaction-details">
@@ -14,16 +14,31 @@
         <div class="detail-value">{{ formatRdgBalance(parseFloat(amount)) }}</div>
       </div>
       <div class="detail-row">
+        <div class="detail-label">Network Fee:</div>
+        <div class="detail-value">{{ formatRdgBalance(fee) }}</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">Total Amount:</div>
+        <div class="detail-value">{{ formatRdgBalance(parseFloat(amount) + fee) }}</div>
+      </div>
+      <div class="detail-row">
         <div class="detail-label">Remaining Balance:</div>
-        <div class="detail-value">{{ formatRdgBalance(currentBalance - parseFloat(amount)) }}</div>
+        <div class="detail-value">{{ formatRdgBalance(currentBalance - parseFloat(amount) - fee) }}</div>
       </div>
     </div>
     
     <!-- Transaction Hash Preview -->
     <div class="transaction-hash mt-3 mb-3">
-      <div class="form-label">Transaction Hash:</div>
+      <div class="form-label">Message to Sign:</div>
       <div class="hash-preview p-2 bg-dark text-light rounded">
-        {{ transactionHash || 'Transaction not yet signed' }}
+        {{ messageToSign || 'Message not yet generated' }}
+      </div>
+    </div>
+
+    <div class="transaction-hash mt-3 mb-3" v-if="signature">
+      <div class="form-label">Signature (Hex):</div>
+      <div class="hash-preview p-2 bg-dark text-light rounded">
+        {{ signature }}
       </div>
     </div>
     
@@ -53,7 +68,11 @@ export default defineComponent({
       type: Number,
       required: true
     },
-    transactionHash: {
+    messageToSign: {
+      type: String,
+      default: ''
+    },
+    signature: {
       type: String,
       default: ''
     },
@@ -63,6 +82,10 @@ export default defineComponent({
     },
     truncateAddress: {
       type: Function,
+      required: true
+    },
+    fee: {
+      type: Number,
       required: true
     }
   },
@@ -121,6 +144,13 @@ export default defineComponent({
 </script>
 
 <style scoped>
+
+.alert {
+  background-color: #2c0606;
+  color: #92bdcd;
+  border-color: #453d07;
+}
+
 .transaction-details {
   background-color: rgba(0, 0, 0, 0.2);
   border-radius: 0.5rem;
