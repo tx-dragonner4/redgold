@@ -1,6 +1,8 @@
 use std::sync::Arc;
+use metrics::counter;
 use redgold_gui::tab::transact::swap::{SwapState, UserSwapInfoRow};
 use redgold_schema::explorer::DetailedAddress;
+use redgold_schema::message::Response;
 use redgold_schema::{RgResult, SafeOption};
 use serde::{Deserialize, Serialize};
 use itertools::Itertools;
@@ -25,6 +27,14 @@ async fn gui_init_request(p0: ApiData) -> RgResult<GuiInitResponse> {
     let req = req.gui_init_request.ok_msg("gui init request")?;
     let response = GuiInitResponse::default();
 
+    Ok(response)
+}
+
+pub async fn request(mut p0: ApiData) -> RgResult<Response> {
+    counter!("redgold_api_handle_v1_request").increment(1);
+    let request = p0.request.as_mut().ok_msg("request")?;
+    request.origin = p0.origin_ip;
+    let response = p0.relay.receive_request_send_internal(request.clone(), None).await?;
     Ok(response)
 }
 

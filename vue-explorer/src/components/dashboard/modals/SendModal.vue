@@ -539,14 +539,17 @@ export default defineComponent({
         generalError.value = '';
         
         // Get transaction request from WASM
-        const requestPayload = window.redgoldWasm.get_transaction_request();
-        if (!requestPayload) {
+        const rawPayload = window.redgoldWasm.get_transaction_request();
+        const parsedPayload = JSON.parse(rawPayload);
+
+        if (!parsedPayload && parsedPayload.code) {
           transactionStatus.value = 'error';
           generalError.value = 'Failed to prepare transaction request';
           return;
         }
 
-        console.log('Broadcasting transaction request:', requestPayload);
+        // Parse the raw payload
+        console.log('Broadcasting transaction request:', parsedPayload);
 
         // Update UI to show broadcasting state
         transactionStatus.value = 'broadcasting';
@@ -557,10 +560,13 @@ export default defineComponent({
         
         const response = await fetch(apiUrl, {
           method: 'POST',
+          // mode: 'cors',
+          // credentials: 'include',
           headers: {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            // 'Accept': 'application/json'
           },
-          body: JSON.stringify(requestPayload)
+          body: JSON.stringify(parsedPayload)
         });
 
         if (!response.ok) {

@@ -404,7 +404,7 @@ pub async fn run_server(relay: Relay) -> Result<(), ErrorInfo>{
         .or(node_tx)
         .or(peer_id)
         .or(public)
-        .or(transaction)
+        .or(transaction.with(warp::cors().allow_any_origin()))  // add this line to enable CORS;
         // .or(faucet)
         .or(query_hash)
         .or(about)

@@ -159,6 +159,21 @@ pub fn v1_api_routes(r: Arc<Relay>) -> impl Filter<Extract = (impl warp::Reply +
             v1_handlers::public_swap_lookup(api_data).await
         });
 
+
+    let request = warp::post()
+        .with_v1()
+        .and(warp::path("request"))
+        .with_relay_and_ip(r.clone())
+        .and(warp::body::json::<Request>())
+        .map(|mut api_data: ApiData, req: Request| {
+            api_data.request = Some(req);
+            api_data
+        })
+        .and_then_as(move |api_data: ApiData| async move {
+            v1_handlers::request(api_data).await
+        })
+        .with(warp::cors().allow_any_origin());
+
     let c = r.clone();
     let ws_route = warp::ws()
         .and(warp::path("v1"))
@@ -194,4 +209,5 @@ pub fn v1_api_routes(r: Arc<Relay>) -> impl Filter<Extract = (impl warp::Reply +
         .or(public_swap)
         .or(gui_init)
         .or(ws_route)
+        .or(request)
 }

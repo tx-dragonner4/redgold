@@ -360,7 +360,7 @@ class RustWebSocketClient {
    */
   handleMessage(jsonData) {
     try {
-      console.log('WEBSOCKET RAW MESSAGE:', jsonData);
+      // console.log('WEBSOCKET RAW MESSAGE:', jsonData);
 
       // Parse the JSON data
       const data = JSON.parse(jsonData);
