@@ -39,7 +39,7 @@ pub fn recover_metamask_public_key(message: &str, signature: &str) -> RgResult<V
     ).map_err(|e| error_info(&format!("Could not recover public key: {}", e)))?;
     
     // Convert to uncompressed public key bytes
-    Ok(verifying_key.to_encoded_point(false).as_bytes().to_vec())
+    Ok(verifying_key.to_encoded_point(true).as_bytes().to_vec())
 }
 
 /// Verifies a MetaMask personal_sign signature against a public key

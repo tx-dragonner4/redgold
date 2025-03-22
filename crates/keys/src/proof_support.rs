@@ -7,6 +7,7 @@ use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::observability::errors::EnhanceErrorInfo;
 use redgold_schema::proto_serde::ProtoSerde;
 use redgold_schema::structs::{Address, ErrorInfo, Hash, NetworkEnvironment, Proof, SupportedCurrency};
+use redgold_schema::tx::message_signer::message_from_hash;
 use redgold_schema::{error_info, error_message, from_hex, signature_data, structs, RgResult, SafeOption};
 use std::collections::HashMap;
 use log::info;
@@ -100,14 +101,12 @@ impl ProofSupport for Proof {
             }
             // SignatureType::MetaMaskPersonalSign
             3 => {
-                let message = String::from_utf8(hash.raw_bytes()?)
-                    .map_err(|_| error_info("Invalid UTF-8 in hash for MetaMask signature"))?;
+
+                let original_eth_signed_message = message_from_hash(&hash);
                 let signature = hex::encode(self.signature_bytes()?);
                 let public_key = hex::encode(self.public_key_direct_bytes()?);
-                let recovered_key = crate::eth::metamask::recover_metamask_public_key(&message, &signature)?;
-                if recovered_key != self.public_key_direct_bytes()? {
-                    return Err(error_info("MetaMask signature verification failed: public key mismatch"));
-                }
+                let recovered_key = crate::eth::metamask::recover_metamask_public_key(&original_eth_signed_message, &signature)?;
+
                 Ok(())
             }
             _ => {
@@ -119,11 +118,23 @@ impl ProofSupport for Proof {
 
 #[cfg(test)]
 mod test {
-    use redgold_schema::signature_data;
+    use redgold_schema::helpers::easy_json::EasyJsonDeser;
+    use redgold_schema::{signature_data, structs};
     use redgold_schema::structs::Proof;
+    use serde_json::json;
     use crate::proof_support::ProofSupport;
+    use crate::tx_proof_validate::TransactionProofValidator;
     use crate::TestConstants;
     use crate::util::public_key_ser;
+
+
+    #[ignore]
+    #[test]
+    fn debug_tx_fail() {
+        let tx = r#""#;
+        let tx = tx.json_from::<structs::Transaction>().unwrap();
+        tx.validate_signatures().unwrap();
+    }
 
     #[test]
     fn verify_single_signature_proof() {

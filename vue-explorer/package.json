@@ -31,6 +31,7 @@
     "chokidar": "^3.5.3",
     "concurrently": "^8.2.2",
     "core-js": "^3.8.3",
+    "ethers": "^5.7.2",
     "tiny-secp256k1": "^2.2.3",
     "viem": "^1.19.15",
     "vue": "^3.2.13",

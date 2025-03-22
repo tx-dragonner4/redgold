@@ -63,7 +63,12 @@ pub fn prep_sign_inner(
 
 
 
-fn affix_input_signature(tx: &mut Transaction, signature: &str, address: &str) -> RgResult<()> {
+fn affix_input_signature(
+    tx: &mut Transaction, 
+    signature: &str, 
+    address: &str,
+    // compressed_pk_hex: &str
+) -> RgResult<()> {
     let depends = WasmGuiDepends::new();
     let address = depends.parse_address(address)?;
     let mut sig = Signature::default();
@@ -75,8 +80,13 @@ fn affix_input_signature(tx: &mut Transaction, signature: &str, address: &str) -
         version: 0,
     });
 
+    // Recover the public key from the message and signature
+    let message = message_from_hash(&tx.hash_or());
+    let pk = WasmGuiDepends::recover_ethereum_pk_from_message_and_signature(message, signature)?;
+
     let mut proof = Proof::default();
     proof.signature = Some(sig);
+    proof.public_key = Some(pk);
     
     // Find the input that matches the address and add the signature
     for input in tx.inputs.iter_mut() {
@@ -96,10 +106,10 @@ fn affix_input_signature(tx: &mut Transaction, signature: &str, address: &str) -
 fn affix_metamask_inner(
     signature: JsValue,
     address: JsValue,
+    // compressed_pk_hex: JsValue,
 ) -> RgResult<()> {
     let signature = signature.as_string().ok_msg("Invalid signature format")?;
     let address = address.as_string().ok_msg("Invalid address format")?;
-    
     let mut tx = get_transaction()?;
     affix_input_signature(&mut tx, &signature, &address)?;
     info!("Transaction affixed with MetaMask signature {}", tx.proto_serialize_hex());

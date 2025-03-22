@@ -421,4 +421,8 @@ impl GuiDepends for NativeGuiDepends {
     fn get_xpub_string_path(w: WordsPass, path: impl Into<String>) -> RgResult<String> {
         w.xpub_str(path.into())
     }
+    
+    fn recover_ethereum_pk_from_message_and_signature(message: impl Into<String>, signature: impl Into<String>) -> RgResult<PublicKey> {
+        todo!()
+    }
 }

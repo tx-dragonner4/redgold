@@ -30,6 +30,63 @@ impl WasmGuiDepends {
 }
 
 impl GuiDepends for WasmGuiDepends {
+    fn recover_ethereum_pk_from_message_and_signature(message: impl Into<String>, signature: impl Into<String>) -> RgResult<PublicKey> {
+        #[cfg(target_arch = "wasm32")]
+        {
+            use wasm_bindgen::prelude::*;
+            use js_sys::{Array, Object, Reflect};
+            
+            let message = message.into();
+            let signature = signature.into();
+            
+            #[wasm_bindgen(raw_module = "/src/utils/eth-signature-utils.js")]
+            extern "C" {
+                #[wasm_bindgen(js_name = "recoverPublicKeyFromSignature")]
+                fn recover_public_key_from_signature(message: &str, signature: &str) -> JsValue;
+            }
+            
+            // Call the JavaScript function
+            let result = recover_public_key_from_signature(&message, &signature);
+            
+            // Parse the result
+            let result_obj = Object::from(result);
+            
+            // Check for errors
+            let error_val = Reflect::get(&result_obj, &JsValue::from_str("error"))
+                .map_err(|_| error_info("Failed to get error from result"))?;
+            
+            if !error_val.is_null() {
+                let error_msg = error_val.as_string()
+                    .unwrap_or_else(|| "Unknown error".to_string());
+                return Err(error_info(&format!("Error recovering public key: {}", error_msg)));
+            }
+            
+            // Get the public key bytes
+            let public_key_bytes_val = Reflect::get(&result_obj, &JsValue::from_str("publicKeyBytes"))
+                .map_err(|_| error_info("Failed to get publicKeyBytes from result"))?;
+            
+            if public_key_bytes_val.is_null() {
+                return Err(error_info("Public key bytes are null"));
+            }
+            
+            let public_key_array = Array::from(&public_key_bytes_val);
+            let length = public_key_array.length() as usize;
+            let mut public_key_bytes = Vec::with_capacity(length);
+            
+            for i in 0..length {
+                let item = public_key_array.get(i as u32);
+                let byte = item.as_f64().ok_or_else(|| error_info("Failed to convert array item to number"))?;
+                public_key_bytes.push(byte as u8);
+            }
+            
+            Ok(PublicKey::from_bytes_direct_ecdsa(public_key_bytes))
+        }
+        
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Err(error_info("recover_ethereum_pk_from_message_and_signature is only available in WASM"))
+        }
+    }
     fn mnemonic_builder_from_str_rounds(str: &String, rounds: usize) -> WordsPass {
         todo!()
     }

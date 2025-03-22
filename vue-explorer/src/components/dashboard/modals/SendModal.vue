@@ -530,7 +530,7 @@ export default defineComponent({
         baseUrl = "https://test.api.redgold.io";
       }
 
-      return `${baseUrl}/request`;
+      return `${baseUrl}/v1/request`;
     };
 
     const broadcastTx = async () => {
@@ -540,6 +540,8 @@ export default defineComponent({
         
         // Get transaction request from WASM
         const rawPayload = window.redgoldWasm.get_transaction_request();
+
+        console.log('Raw tx request payload:', rawPayload);
         const parsedPayload = JSON.parse(rawPayload);
 
         if (!parsedPayload && parsedPayload.code) {
@@ -580,9 +582,9 @@ export default defineComponent({
         const responseData = await response.json();
         console.log('Transaction broadcast response:', responseData);
         
-        if (responseData.error) {
+        if (responseData.response_metadata.error_info) {
           transactionStatus.value = 'error';
-          generalError.value = responseData.error;
+          generalError.value = responseData.response_metadata.error_info.message;
           return;
         }
         

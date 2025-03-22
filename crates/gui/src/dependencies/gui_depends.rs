@@ -60,6 +60,8 @@ impl TransactionSignInfo {
 #[allow(async_fn_in_trait)]
 pub trait GuiDepends {
 
+    fn recover_ethereum_pk_from_message_and_signature(message: impl Into<String>, signature: impl Into<String>) -> RgResult<PublicKey>;
+
     fn mnemonic_builder_from_str_rounds(str: &String, rounds: usize) -> WordsPass;
     fn mnemonic_to_seed(w: WordsPass) -> Vec<u8>;
 
