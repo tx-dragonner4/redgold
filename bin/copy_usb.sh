@@ -1,6 +1,5 @@
 #!/bin/bash
-wget https://github.com/redgold-io/redgold/releases/download/release%2Fdev/redgold_linux_ubuntu20 \
--O redgold
+wget https://redgold-public.s3.us-west-1.amazonaws.com/release/dev/redgold_linux_ubuntu20 -O redgold
 chmod +x redgold
 
 

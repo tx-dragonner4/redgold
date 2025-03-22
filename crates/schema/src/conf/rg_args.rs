@@ -436,6 +436,8 @@ pub enum RgDebugCommand {
     ServerInfo(ServerInfo),
     NostrKey(NostrKey),
     ReplicateDataStore(ReplicateDataStore),
+    Test(CiRegularTest),
+    Build(CiBuild),
 }
 
 #[derive(Args, Debug, Clone, Serialize, Deserialize)]
@@ -492,6 +494,15 @@ pub struct ReplicateDataStore {
     /// Server index to replicate, defaults to all servers if not specified
     #[clap(short, long)]
     pub server_index: Option<i32>,
+}
+
+/// Run CI tests for new PR / change
+#[derive(Args, Debug, Clone, Serialize, Deserialize)]
+pub struct CiRegularTest {}
+
+#[derive(Args, Debug, Clone, Serialize, Deserialize)]
+pub struct CiBuild {
+    pub release: Option<bool>,
 }
 
 /// Debug Commands

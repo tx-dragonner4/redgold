@@ -163,6 +163,10 @@ pub struct NodeConfig {
 impl NodeConfig {
 
 
+    pub fn test_words(&self) -> Option<String> {
+        self.config_data.debug.as_ref().and_then(|d| d.words.clone())
+    }
+
     // pub fn cli_get_words_pass(&self) -> WordsPass {
     //     self.config_data.cli.as_ref().and_then(|c| c.
     // }

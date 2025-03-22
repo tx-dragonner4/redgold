@@ -1,6 +1,27 @@
 use crate::conf::local_stored_state::{AccountKeySource, LocalStoredState};
 use serde::{Deserialize, Serialize};
 
+
+
+#[derive(Clone, Serialize, Deserialize, Debug, Default, Eq, PartialEq)]
+#[serde(default)] // This allows fields to be omitted in TOML
+pub struct CiSettings {
+    pub s3: Option<S3Paths>,
+    pub docker: Option<String>,
+    pub toolchain: Option<String>,
+    pub database: Option<String>,
+    pub git: Option<String>
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug, Default, Eq, PartialEq)]
+#[serde(default)] // This allows fields to be omitted in TOML
+pub struct S3Paths {
+    pub release: Option<String>,
+    pub explorer: Option<String>,
+    pub website: Option<String>,
+    pub docs: Option<String>,
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug, Default, Eq, PartialEq)]
 #[serde(default)] // This allows fields to be omitted in TOML
 pub struct DebugSettings {
@@ -18,7 +39,8 @@ pub struct DebugSettings {
     pub bypass_seed_enrichment: Option<bool>,
     pub bypass_download: Option<bool>,
     // CI / Debug words
-    pub words: Option<String>
+    pub words: Option<String>,
+    pub ci: Option<CiSettings>
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug, Default, Eq, PartialEq)]

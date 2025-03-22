@@ -1,5 +1,6 @@
 use flume::Sender;
 use itertools::Itertools;
+use redgold_ci::ci_commands::{cargo_build, cargo_test, get_branch, get_version, install_rustup, wasm_test_compile};
 use redgold_schema::util::times::current_time_millis;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -625,6 +626,12 @@ pub async fn debug_commands(p0: &DebugCommand, nc: &Box<NodeConfig>) -> RgResult
             RgDebugCommand::ReplicateDataStore(r) => {
                 replicate_data_store(r, nc).await
             }
+            RgDebugCommand::Test(c) => {
+                ci_test(c, nc).await
+            }
+            RgDebugCommand::Build(b) => {
+                ci_build(b, nc).await
+            }
             _ => {
                 Ok(())
             }
@@ -632,6 +639,35 @@ pub async fn debug_commands(p0: &DebugCommand, nc: &Box<NodeConfig>) -> RgResult
     } else {
         Ok(())
     }
+}
+
+
+
+async fn ci_build(b: &redgold_schema::conf::rg_args::CiBuild, nc: &NodeConfig) -> Result<(), ErrorInfo> {
+
+    let branch = get_branch().await?;
+    info!("Branch: {}", branch);
+    info!("Version: {}", get_version().await?);
+
+    install_rustup().await?;
+    cargo_build(b.release.unwrap_or(false)).await?;
+    
+    Ok(())
+}
+
+async fn ci_test(c: &redgold_schema::conf::rg_args::CiRegularTest, nc: &NodeConfig) -> Result<(), ErrorInfo> {
+    cargo_test(nc).await?;
+    wasm_test_compile().await?;
+    // TODO: Re-enable the local test.
+    /*
+    #          pid1=$!
+    #          ./bin/local_test.sh &
+    #          pid2=$!
+    #          wait $pid1 || { echo "test.sh failed"; exit 1; }
+    #          wait $pid2 || { echo "local_test.sh failed"; exit 1; }
+     */
+    
+    Ok(())
 }
 
 async fn replicate_data_store(r: &ReplicateDataStore, nc: &Box<NodeConfig>) -> RgResult<()> {
