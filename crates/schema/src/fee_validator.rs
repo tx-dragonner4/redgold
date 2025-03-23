@@ -44,7 +44,7 @@ impl TransactionFeeValidator for Transaction {
     fn validate_fee(&self, addresses: &Vec<Address>) -> bool {
 
         let small_num_outputs = self.outputs.len() < 5;
-        let matches_zero_fee_condition = self.output_amount_total().to_fractional() >= 1.0 && small_num_outputs;
+        let matches_zero_fee_condition = self.output_amount_total().to_fractional() >= 0.01 && small_num_outputs;
         matches_zero_fee_condition || self.validate_fee_only(addresses)
     }
 
