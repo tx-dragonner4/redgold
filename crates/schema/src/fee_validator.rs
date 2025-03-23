@@ -17,7 +17,7 @@ impl ResolvedTransactionFeeValidator for Transaction {
     fn validate_resolved_fee(&self, addresses: &Vec<Address>, max_parent_time: i64) -> bool {
         let small_num_outputs = self.outputs.len() < 5;
         let total_amount = self.output_amount_total().to_fractional();
-        let min_stake = total_amount >= 1.0;
+        let min_stake = total_amount >= 0.1;
         let matches_zero_fee_condition = min_stake && small_num_outputs;
         if self.validate_fee_only(addresses) {
             return true;
