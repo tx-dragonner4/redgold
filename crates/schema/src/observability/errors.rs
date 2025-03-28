@@ -48,6 +48,7 @@ impl<T> Loggable<T> for RgResult<T> where T: Clone {
                         //     dispatcher.event(&event);
                         // });
                         // event!(level, "{}", ser);
+                        error!("{}", ser);
                     } else {
                         error!("{}", ser);
                     }

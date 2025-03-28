@@ -79,10 +79,12 @@ impl TxWriter {
             for utxo_id in message.transaction.utxo_inputs() {
                 let valid = self.relay.ds.utxo.utxo_id_valid(utxo_id).await.mark_abort()?;
                 if !valid {
+                    counter!("redgold_transaction_tx_writer_utxo_invalid").increment(1);
                     return Err(ErrorInfo::new("Invalid UTXO found on tx writer")).add(utxo_id.json_or())
                 }
                 let child = self.relay.ds.utxo.utxo_children(utxo_id).await.mark_abort()?;
                 if child.len() > 0 {
+                    counter!("redgold_transaction_tx_writer_utxo_has_children").increment(1);
                     return Err(ErrorInfo::new("UTXO has children"))
                         .add(utxo_id.json_or())
                         .add(child.json_or())
@@ -100,7 +102,8 @@ impl TxWriter {
             )
             .await
             .add("Transaction writer internal failure")
-            .log_error().ok();
+            .log_error()
+            .with_err_count("redgold_transaction_tx_writer_accept_transaction_error");
 
         // info!("Sanity check on transaction: {}", transaction.hash_or());
         // Additional sanity check here
@@ -109,11 +112,13 @@ impl TxWriter {
                 let utxo_valid = self.relay.ds.utxo.utxo_id_valid(fixed).await.mark_abort()?;
                 let deleted = !utxo_valid;
                 if !deleted {
+                    counter!("redgold_transaction_tx_writer_utxo_not_deleted").increment(1);
                     return Err(ErrorInfo::new("UTXO not deleted")).add(fixed.json_or())
                         .mark_abort();
                 }
             }
         }
+        counter!("redgold_transaction_tx_writer_write_transaction_success").increment(1);
         info!("Wrote transaction: {}", transaction.hash_or());
         Ok(())
 
@@ -148,6 +153,8 @@ impl TxWriter {
                     .with_detail("rejection", tws.rejection_reason.json_or())
                     .log_error()
                     .with_err_count("redgold_transaction_tx_writer_write_transaction_error");
+
+                info!("Tx writer result: {}", result.json_or());
                 
                 // Always send a response, even if it's an error
                 let send_result = tws.sender.send_rg_err(result.clone());

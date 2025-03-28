@@ -293,6 +293,18 @@ export const store = createStore({
             state.walletConnected = isConnected;
             if (isConnected) {
                 state.walletSkipped = false;
+                // Disable demo mode when wallet is connected
+                state.isDemoDisabled = true;
+                
+                // Clear chart data when wallet is connected
+                state.chartData = {
+                    'default': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '1h': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '1d': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '7d': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '1y': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '5y': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+                };
             }
         },
         setWalletSkipped(state, isSkipped) {
@@ -340,27 +352,20 @@ export const store = createStore({
                 console.log('Setting netAssetValue to match wallet balance:', balance);
                 state.netAssetValue = balance * 100;
                 
-                // Generate new chart data based on the wallet balance
-                if (balance > 0) {
-                    // Create a progression that culminates in the current balance
-                    const generateProgression = (factor, count) => {
-                        const result = [];
-                        for (let i = 0; i < count; i++) {
-                            result.push(balance * factor * (i + 1) / count);
-                        }
-                        return result;
-                    };
-                    
-                    // Update chart data with wallet balance-based values
-                    state.chartData = {
-                        'default': generateProgression(1.0, 12),
-                        '1h': generateProgression(1.0, 12),
-                        '1d': generateProgression(1.0, 12),
-                        '7d': generateProgression(1.0, 12),
-                        '1y': generateProgression(1.0, 12),
-                        '5y': generateProgression(1.0, 12)
-                    };
-                }
+                // When wallet is connected, we're not in demo mode
+                // Set isDemoDisabled to true to disable demo features
+                state.isDemoDisabled = true;
+                
+                // Clear chart data when wallet is connected (we don't have historical data)
+                // This will make the charts not render due to our hasChartData check
+                state.chartData = {
+                    'default': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '1h': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '1d': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '7d': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '1y': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                    '5y': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+                };
             }
         },
         

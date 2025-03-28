@@ -398,25 +398,25 @@ impl Relay {
 
         let mut attempts = 0;
         let mut err = "Channel retry error".to_error();
+            // Create a channel with a larger buffer to reduce chance of blocking
+        let (s, r) = flume::unbounded();
+
+        // Send the transaction to the writer
+        self.tx_writer.sender.send_rg_err(
+            TxWriterMessage::WriteTransaction(TransactionWithSender {
+                transaction: transaction.clone(),
+                sender: s,
+                time,
+                rejection_reason: rejection_reason.clone(),
+                update_utxo,
+            })
+        ).add("Failed to send write transaction request to TX writer channel")
+            .with_detail("tx_hash", tx_hash.clone())
+            .log_error()
+            .with_err_count("redgold_relay_tx_write")?;
 
         while attempts < 10 {
             attempts += 1;
-            // Create a channel with a larger buffer to reduce chance of blocking
-            let (s, r) = flume::unbounded();
-
-            // Send the transaction to the writer
-            self.tx_writer.sender.send_rg_err(
-                TxWriterMessage::WriteTransaction(TransactionWithSender {
-                    transaction: transaction.clone(),
-                    sender: s,
-                    time,
-                    rejection_reason: rejection_reason.clone(),
-                    update_utxo,
-                })
-            ).add("Failed to send write transaction request to TX writer channel")
-                .with_detail("tx_hash", tx_hash.clone())
-                .log_error()
-                .with_err_count("redgold_relay_tx_write")?;
 
             info!("Waiting for tx_writer response for {}", tx_hash);
 
@@ -430,6 +430,7 @@ impl Relay {
                     err = Err(e);
                 }
             }
+            tokio::time::sleep(Duration::from_millis(1000)).await;
         }
         err
     }

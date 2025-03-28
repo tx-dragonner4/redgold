@@ -94,11 +94,11 @@ impl TransactionCollection {
                         for child in children.iter() {
                             let hash = child.hash_or();
                             if hashes.contains(&hash) {
-                                error!("Already traversed hash detected in transaction graph {}", hash.hex());
+                                // error!("Already traversed hash detected in transaction graph {}", hash.hex());
                                 continue
                             }
                             if hashes_to_explore.contains(&hash) {
-                                error!("Already in queue detected in transaction graph {}", hash.hex());
+                                // error!("Already in queue detected in transaction graph {}", hash.hex());
                                 continue
                             }
                             hashes_to_explore.push(hash);

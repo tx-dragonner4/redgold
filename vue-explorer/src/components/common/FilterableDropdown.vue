@@ -4,7 +4,7 @@
       <span class="icon-container">
         <slot name="icon"></slot>
       </span>
-      <span class="label" :style="{ color: labelColor }">{{ label }}</span>: {{ selectedItem ? truncateText(getDisplayName(selectedItem), maxDisplayLength) : 'None' }}
+      <span class="label" :style="{ color: labelColor }">{{ label }}</span>: {{ selectedItem ? truncateText(getDisplayName(selectedItem), maxDisplayLength) : 'All' }}
     </button>
     <div class="dropdown-menu" :class="[menuClass, { 'show': isOpen }]" :aria-labelledby="id" ref="dropdownMenu">
       <div class="dropdown-search-container">

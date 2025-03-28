@@ -13,40 +13,40 @@
     
     <!-- Performance Indicators -->
     <div class="performance-indicators">
-      <div class="performance-column">
-        <MiniLineChart 
-          :chartValues="performanceData.day.chartData" 
-          :isPositive="performanceData.day.value > 0" 
+      <div class="performance-column" v-if="hasChartData(performanceData.day.chartData)">
+        <MiniLineChart
+          :chartValues="performanceData.day.chartData"
+          :isPositive="performanceData.day.value > 0"
         />
         <div class="performance-item" :class="{ 'positive': performanceData.day.value > 0, 'negative': performanceData.day.value < 0 }">
           <span class="triangle" v-if="performanceData.day.value !== 0">{{ performanceData.day.value > 0 ? '▲' : '▼' }}</span>
           {{ formatPercentage(performanceData.day.value) }} <span class="performance-period">1d</span>
         </div>
       </div>
-      <div class="performance-column">
-        <MiniLineChart 
-          :chartValues="performanceData.week.chartData" 
-          :isPositive="performanceData.week.value > 0" 
+      <div class="performance-column" v-if="hasChartData(performanceData.week.chartData)">
+        <MiniLineChart
+          :chartValues="performanceData.week.chartData"
+          :isPositive="performanceData.week.value > 0"
         />
         <div class="performance-item" :class="{ 'positive': performanceData.week.value > 0, 'negative': performanceData.week.value < 0 }">
           <span class="triangle" v-if="performanceData.week.value !== 0">{{ performanceData.week.value > 0 ? '▲' : '▼' }}</span>
           {{ formatPercentage(performanceData.week.value) }} <span class="performance-period">7d</span>
         </div>
       </div>
-      <div class="performance-column">
-        <MiniLineChart 
-          :chartValues="performanceData.year.chartData" 
-          :isPositive="performanceData.year.value > 0" 
+      <div class="performance-column" v-if="hasChartData(performanceData.year.chartData)">
+        <MiniLineChart
+          :chartValues="performanceData.year.chartData"
+          :isPositive="performanceData.year.value > 0"
         />
         <div class="performance-item" :class="{ 'positive': performanceData.year.value > 0, 'negative': performanceData.year.value < 0 }">
           <span class="triangle" v-if="performanceData.year.value !== 0">{{ performanceData.year.value > 0 ? '▲' : '▼' }}</span>
           {{ formatPercentage(performanceData.year.value) }} <span class="performance-period">1yr</span>
         </div>
       </div>
-      <div class="performance-column">
-        <MiniLineChart 
-          :chartValues="performanceData.all.chartData" 
-          :isPositive="performanceData.all.value > 0" 
+      <div class="performance-column" v-if="hasChartData(performanceData.all.chartData)">
+        <MiniLineChart
+          :chartValues="performanceData.all.chartData"
+          :isPositive="performanceData.all.value > 0"
         />
         <div class="performance-item" :class="{ 'positive': performanceData.all.value > 0, 'negative': performanceData.all.value < 0 }">
           <span class="triangle" v-if="performanceData.all.value !== 0">{{ performanceData.all.value > 0 ? '▲' : '▼' }}</span>
@@ -108,8 +108,16 @@ export default defineComponent({
     // Currency setting (default to USD)
     const currency = ref('USD');
     
-    // Get portfolios from store
-    const portfolios = computed(() => store.getters.getPortfolios);
+    // Get portfolios from store, but only if demo mode is not disabled
+    const portfolios = computed(() => {
+      // If demo mode is disabled, return empty array (no portfolios)
+      if (store.state.isDemoDisabled) {
+        return [];
+      }
+      // Otherwise return the demo portfolios from store
+      return store.getters.getPortfolios;
+    });
+    
     const activePortfolio = computed({
       get: () => store.getters.getActivePortfolio,
       set: (value) => store.commit('setActivePortfolio', value)
@@ -175,11 +183,23 @@ export default defineComponent({
       const absValue = Math.abs(value);
       return `${absValue * 100}%`;
     };
+    
+    // Check if chart data is valid and should be displayed
+    const hasChartData = (chartValues) => {
+      // Check if chartValues exists and has at least 2 elements (minimum for a line)
+      if (!chartValues || chartValues.length < 2) {
+        return false;
+      }
+      
+      // Check if chartValues has at least one non-zero value
+      return chartValues.some(value => value !== 0);
+    };
 
     return {
       // Performance data
       performanceData,
       formatPercentage,
+      hasChartData,
       
       // Total asset value and currency
       totalAssetValue,

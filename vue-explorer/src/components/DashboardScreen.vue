@@ -7,14 +7,6 @@
       <!-- Main content div -->
       <div class="col-10">
         
-        <div v-if="isWalletConnected" class="wallet-balance-container">
-          <h4>Wallet Balance</h4>
-          <div class="wallet-balance">
-            <div><strong>Balance: {{ formatBalance(walletBalance) }} RDG</strong></div>
-            <div><strong>Balance USD: ${{ formatBalance(walletBalanceUsd) }}</strong></div>
-          </div>
-        </div>
-
         <div class="stats-container">
           <div><strong>Peers: {{this.getFieldValue('num_active_peers')}}</strong></div>
           <div><strong>Transactions: {{this.getFieldValue('total_accepted_transactions')}}</strong></div>
