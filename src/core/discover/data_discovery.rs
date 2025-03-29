@@ -27,7 +27,7 @@ impl DataDiscovery {
 
 
     pub async fn check_no_conflict_recent_tx(&self) -> RgResult<()> {
-        let start_time = current_time_millis() - 1000 * 60 * 60 * 24;
+        let start_time = current_time_millis() - 1000 * 60 * 60 * 24 * 30;
         let bootstrap_pks = self.relay.node_config.seeds_now_pk();
         let historical_tx_hashes = get_all_hashes(
             &self.relay, bootstrap_pks.clone(), start_time, DownloadDataType::TransactionHash,

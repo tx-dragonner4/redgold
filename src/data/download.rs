@@ -427,7 +427,9 @@ pub async fn get_all_hashes(
 
     let pi = r.partition_info().await?;
     for result in res {
-        if let Ok((hashes, pk)) = result.log_error() {
+        if let Ok((hashes, pk)) = result
+        .with_err_count("redgold_get_all_hashes_err_count")
+        .log_error() {
             for h in hashes {
                 all.entry(h).or_insert_with(|| HashSet::new()).insert(pk.clone());
                 // if pi.tx_hash_distance(&h, &pk) {

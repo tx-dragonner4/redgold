@@ -180,6 +180,7 @@ impl LiveE2E {
                         spendable_utxos.push(s.clone());
                         info!("Spendable UTXO found for LiveE2E: {}", utxo.json_or());
                     } else {
+                        
                         let num_valid = resolved.peer_valid_index.len();
                         let num_invalid = resolved.peer_invalid_index.len();
                         let num_err = resolved.peer_errors.len();
@@ -339,8 +340,11 @@ pub async fn run_wrapper(relay: Relay) -> Result<(), ErrorInfo> {
 
 async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
     if c.relay.state.not_ready() {
+        gauge!("redgold_e2e_not_ready").set(1.0);
         info!("LiveE2E tick not ready");
         return Ok(());
+    } else {
+        gauge!("redgold_e2e_not_ready").set(0.0);
     }
     let result1 = c.build_tx().await;
     let result = result1.log_error().clone();
@@ -400,6 +404,7 @@ async fn e2e_tick(c: &mut LiveE2E) -> Result<(), ErrorInfo> {
             }
         }
         _ => {
+
             info!("LiveE2E tick no result tx");
         }
     }
