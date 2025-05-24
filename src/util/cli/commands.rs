@@ -1,13 +1,16 @@
 use flume::Sender;
 use itertools::Itertools;
+use rand::Rng;
 use redgold_ci::ci_commands::{cargo_build, cargo_test, get_branch, get_version, install_rustup, wasm_test_compile};
-use redgold_schema::util::times::current_time_millis;
+use redgold_keys::gpg::gpg_builder::GpgBuilder;
+use redgold_schema::util::times::{current_time_millis, ToTimeString};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::path::Path;
 use tokio::fs;
 use reqwest;
+use hex;
 
 use crate::core::backup::aws_backup::AwsBackup;
 use crate::core::relay::Relay;
@@ -34,7 +37,7 @@ use redgold_keys::util::mnemonic_support::MnemonicSupport;
 use redgold_keys::word_pass_support::{NodeConfigKeyPair, WordsPassNodeConfig};
 use redgold_keys::KeyPair;
 use redgold_schema::conf::node_config::NodeConfig;
-use redgold_schema::conf::rg_args::{AddServer, BalanceCli, ColdWordMixer, DebugCommand, Deploy, FaucetCli, NostrKey, QueryCli, RgDebugCommand, ReplicateDataStore, TestTransactionCli, WalletAddress, WalletSend};
+use redgold_schema::conf::rg_args::{AddServer, BalanceCli, ColdWordMixer, DebugCommand, Deploy, FaucetCli, GenerateGpg, NostrKey, QueryCli, RgDebugCommand, ReplicateDataStore, TestTransactionCli, WalletAddress, WalletSend};
 use redgold_schema::helpers::easy_json::EasyJson;
 use redgold_schema::helpers::easy_json::{json, json_from, json_pretty};
 use redgold_schema::helpers::with_metadata_hashable::WithMetadataHashable;
@@ -852,6 +855,132 @@ async fn copy_usb_info(p1: &Box<NodeConfig>) -> RgResult<()> {
     }
 
     Ok(())
+}
+
+pub async fn generate_gpg(c: GenerateGpg, nc: &NodeConfig) -> RgResult<()> {
+    use std::fs;
+    use std::io::Write;
+    use redgold_schema::keys::words_pass::WordsPass;
+    use crate::util::argon_kdf::argon2d_hash;
+    use redgold_schema::observability::errors::Loggable;
+    use redgold_common_no_wasm::cmd::run_cmd;
+    use redgold_keys::solana::derive_solana::SolanaWordPassExt;
+    let ct = current_time_millis();
+
+    let mut time = None;
+    if let Some(t) = c.time {
+        time = Some(t);
+    } else if let Some(t) = c.random_time_days {
+        let lower_bound = ct - t * 24 * 60 * 60 * 1000;
+        let upper_bound = ct;
+        println!("Randomizing time to a random number of days in the past starting from: {}", ct.to_time_string_shorter_underscores());
+        time = Some(rand::thread_rng().gen_range(lower_bound..upper_bound));
+    } else {
+        time = Some(ct);
+    }
+    println!("Final time: {}", time.clone().unwrap().to_time_string_shorter_underscores());
+
+    // Get the words pass from the node config
+    let words_pass = if c.override_entropy.is_some() {
+        None
+    } else {
+        Some(nc.cli_get_cold_words(nc.config_data.cli.as_ref().and_then(|c| c.insecure_dump_debug_key_info).unwrap_or(false)).await?)
+    };
+    
+    // Generate GPG key using our builder
+    let user_name = c.user.clone();
+    let email = c.email.clone();
+    
+    // Build the GPG certificate
+    let builder = GpgBuilder{
+        user_name: user_name,
+        email: email,
+        path: nc.config_data.cli.as_ref().and_then(|c| c.path.clone()),
+        index: nc.config_data.cli.as_ref().and_then(|c| c.index.clone()),
+        entropy: c.override_entropy.clone(),
+        time,
+        words_pass,
+    };
+
+    let (_binary, cert_dump) = builder.generate()?;
+    
+
+    // Print the certificate
+    println!("{}", cert_dump);
+    
+    // Write to file
+    let output_file = format!("gpg_key.asc");
+    let mut file = std::fs::File::create(&output_file).error_info(format!("Failed to create file: {}", output_file))?;
+    file.write_all(cert_dump.as_bytes()).error_info(format!("Failed to write to file: {}", output_file))?;
+    println!("GPG key written to {}", output_file);
+    
+    // If qubes is enabled, copy to GPG qube
+    if let Some(qubes) = nc.config_data.cli.as_ref().and_then(|c| c.qubes.clone()) {
+        if qubes {
+            let qube_name = nc.gpg_qube_name().unwrap_or_else(|| "gpg".to_string());
+            println!("Copying GPG key to {} qube...", qube_name);
+            let (stdout, stderr) = run_cmd("qvm-copy-to-vm", vec![&qube_name, &output_file]);
+            if !stderr.is_empty() {
+                println!("Warning: {}", stderr);
+            }
+            println!("Copy result: {}", stdout);
+        }
+    }
+    
+    Ok(())
+}
+
+
+use async_trait::async_trait;
+
+#[async_trait]
+trait NodeConfigCliExt {
+    async fn cli_get_cold_words(&self, dump_info: bool) -> RgResult<WordsPass>;
+}
+
+#[async_trait]
+impl NodeConfigCliExt for NodeConfig {
+    async fn cli_get_cold_words(&self, dump_info: bool) -> RgResult<WordsPass> {
+        let start = current_time_millis();
+        let salt_mnemonic = WordsPass::new(self.secure_mnemonic_words_or(), None);
+        salt_mnemonic.validate()?;
+        if dump_info {
+            println!("Salt mnemonic: {}", salt_mnemonic.words);
+        }
+        let passfile =  self.passfile().await.ok_msg("Missing passfile")?;
+        let phrasefile =  self.phrasefile().await.ok_msg("Missing phrasefile")?;
+        if dump_info {
+            println!("Passfile: {}EOF", passfile);
+            println!("Phrasefile: {}EOF", phrasefile);
+        }
+        // let keyfile = self.keyfile().await.ok_msg("Missing keyfile")?;
+        let cd = self.config_data.cli.as_ref().ok_msg("Missing cli config")?;
+        let kdf = cd.kdf.clone().ok_msg("Missing kdf")?;
+
+        let m_cost= kdf.memory.clone().ok_msg("Missing memory")? as u32;
+        let p_cost= kdf.parallel.clone().ok_msg("Missing parallel")? as u32;
+        let t_cost= kdf.iterations.clone().ok_msg("Missing iterations")? as u32;
+
+        let seed = salt_mnemonic.seed()?;
+        let salt = seed.to_vec();
+        println!("m_cost: {}", m_cost);
+        println!("t_cost: {}", t_cost);
+        println!("p_cost: {}", p_cost);
+        let result = argon2d_hash(salt, passfile.as_bytes().to_vec(), m_cost, t_cost, p_cost)?;
+        let mut final_words_result = WordsPass::from_bytes(&*result)?;
+        final_words_result.passphrase = Some(phrasefile);
+        if dump_info {
+            println!("Final words: {}", final_words_result.words);
+            
+        }
+        let end = current_time_millis();
+        let delta_seconds = ((end - start) as f64) / 1000.0;
+        tracing::info!("Argon2d took {} seconds", delta_seconds.clone());
+        let metadata = final_words_result.metadata()?;
+        println!("{}", metadata.eth_44h_60h_0h_0_0_address);
+        println!("{}", metadata.btc_84h_0h_0h_0_0_address);
+        Ok(final_words_result)
+    }
 }
 
 pub async fn cold_mix(c: ColdWordMixer, nc: &NodeConfig) -> RgResult<()> {

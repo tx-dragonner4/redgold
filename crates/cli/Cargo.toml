@@ -21,3 +21,4 @@ redgold-common-no-wasm = { workspace = true}
 tokio = {workspace = true}
 redgold-node-core = { workspace = true}
 crossterm = {workspace = true}
+async-trait = {workspace = true}

@@ -355,9 +355,13 @@ export const store = createStore({
                 // When wallet is connected, we're not in demo mode
                 // Set isDemoDisabled to true to disable demo features
                 state.isDemoDisabled = true;
+            }
+            
+            // Check if demo mode is disabled (either explicitly or because wallet is connected)
+            if (state.isDemoDisabled) {
+                console.log('Demo mode disabled, updating asset allocation with wallet balance:', balance);
                 
-                // Clear chart data when wallet is connected (we don't have historical data)
-                // This will make the charts not render due to our hasChartData check
+                // Clear demo data
                 state.chartData = {
                     'default': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                     '1h': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -366,6 +370,16 @@ export const store = createStore({
                     '1y': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                     '5y': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
                 };
+                
+                // Update asset allocation with wallet balance info (denominated in RDG)
+                // Multiply by 100 to match the display value used elsewhere in the UI
+                state.assetAllocation = [
+                    { name: 'RDG', value: state.walletBalance * 100, percentage: 100, color: '#e53935' }
+                ];
+                
+                // Clear gainers/losers data as we don't have that information yet
+                state.gainers = [];
+                state.losers = [];
             }
         },
         

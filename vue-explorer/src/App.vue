@@ -1,7 +1,7 @@
 <template>
   <div id="app">
     <div class="header-container" v-if="!isAppRoute">
-      <AppHeader />
+      <AppMobileHeader />
     </div>
     <router-view></router-view>
     <div id="modal-container" class="modal-container"></div>
@@ -9,13 +9,16 @@
 </template>
 
 <script>
-import AppHeader from './components/AppHeader.vue';
+import AppMobileHeader from './components/AppMobileHeader.vue';
 import rustWebSocketClient from './utils/rust-websocket-client';
+
+// Use development mode from environment variable
+const isDevMode = process.env.VUE_APP_DEV_MODE === 'true';
 
 export default {
   name: 'App',
   components: {
-    AppHeader,
+    AppMobileHeader,
   },
   computed: {
     isAppRoute() {
@@ -36,12 +39,24 @@ export default {
       }
     },
     initializeWebSockets() {
+      // Skip WebSocket initialization in dev mode
+      if (isDevMode) {
+        console.log('Development mode enabled, WebSocket initialization skipped');
+        return;
+      }
+      
       // If WASM is already loaded, initialize the Rust WebSocket client
       if (window.redgoldWasm) {
         this.onWasmLoaded();
       }
     },
     onWasmLoaded() {
+      // Skip WebSocket initialization in dev mode
+      if (isDevMode) {
+        console.log('Development mode enabled, WebSocket initialization skipped');
+        return;
+      }
+      
       console.log('WASM loaded, initializing Rust WebSocket client');
       
       // Initialize the Rust WebSocket client
@@ -59,16 +74,20 @@ export default {
     // Initialize WebSocket connections
     this.initializeWebSockets();
     
-    // Add event listener for WASM loaded
-    window.addEventListener('wasmLoaded', this.onWasmLoaded);
+    // Add event listener for WASM loaded (skip in dev mode)
+    if (!isDevMode) {
+      window.addEventListener('wasmLoaded', this.onWasmLoaded);
+    }
   },
   beforeUnmount() {
-    // Clean up event listener
-    window.removeEventListener('wasmLoaded', this.onWasmLoaded);
-    
-    // Disconnect WebSockets
-    if (window.redgoldWasm && window.redgoldWasm.ws_disconnect) {
-      rustWebSocketClient.disconnect();
+    // Clean up event listener (skip in dev mode)
+    if (!isDevMode) {
+      window.removeEventListener('wasmLoaded', this.onWasmLoaded);
+      
+      // Disconnect WebSockets
+      if (window.redgoldWasm && window.redgoldWasm.ws_disconnect) {
+        rustWebSocketClient.disconnect();
+      }
     }
   }
 }

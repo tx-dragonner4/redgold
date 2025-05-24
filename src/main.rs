@@ -86,6 +86,9 @@ async fn load_configs() -> (Box<NodeConfig>, bool) {
             RgTopLevelSubcommand::Mix(c) => {
                 commands::cold_mix(c, &nc).await.unwrap();
             }
+            RgTopLevelSubcommand::GenerateGpg(a) => {
+                commands::generate_gpg(a, &nc).await.unwrap();
+            }
             _ => {}
         }
     }

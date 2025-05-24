@@ -11,7 +11,7 @@ import {createRouter, createWebHistory} from 'vue-router'
 import App from './App.vue'
 // import HelloWorld from './components/HelloWorld.vue'
 // import HelloWorld2 from './components/HelloWorld2.vue'
-import Dashboard from './components/DashboardScreen.vue'
+import Dashboard from './components/OldExplorerDashboardScreen.vue'
 // import Header from './components/Header.vue'
 import HashDetails from "./components/HashDetails.vue";
 import { store } from './store';
@@ -22,6 +22,11 @@ import AppScreen from './components/AppScreen.vue';
 import PortfolioDetails from './components/PortfolioDetails.vue';
 import WalletConnectScreen from './components/WalletConnectScreen.vue';
 import WasmTest from './components/WasmTest.vue';
+import MobileAppDashboard from './components/MobileAppDashboard.vue';
+
+// Use development mode from environment variable
+const isDevMode = process.env.VUE_APP_DEV_MODE === 'true';
+console.log('Development mode:', isDevMode, 'VUE_APP_DEV_MODE:', process.env.VUE_APP_DEV_MODE);
 
 // Import utilities
 import './utils/wallet-connect';
@@ -30,12 +35,13 @@ import './utils/wallet-connect';
 // Define routes
 const routes = [
     { path: '/hash/:param', component: HashDetails },
-    { path: '/', component: Dashboard},
+    // Use MobileAppDashboard for root route in dev mode, otherwise use Dashboard
+    { path: '/', component: isDevMode ? MobileAppDashboard : Dashboard},
     { path: '/faucet', component: FaucetRequest},
     { path: '/parties', component: PoolParties},
     { path: '/wasm-test', component: WasmTest },
-    { 
-        path: '/app', 
+    {
+        path: '/app',
         component: AppLayout,
         children: [
             { 
@@ -160,12 +166,14 @@ const initializeApp = async () => {
         // Initialize wallet connection and WebSocket
         console.log('Wallet connection utilities initialized');
 
-        // Initialize and connect the WebSocket client
-        if (window.redgoldWasm) {
+        // Initialize and connect the WebSocket client (skip in dev mode)
+        if (window.redgoldWasm && !isDevMode) {
             const rustWebSocketClient = await import('./utils/rust-websocket-client.js').then(module => module.default);
             rustWebSocketClient.initialize();
             rustWebSocketClient.connect();
             console.log('Rust WebSocket client initialized and connected');
+        } else if (isDevMode) {
+            console.log('Development mode enabled, WebSocket client initialization skipped');
         } else {
             console.error('WASM module not loaded, WebSocket client initialization skipped');
         }

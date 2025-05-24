@@ -2,41 +2,20 @@ use clap::{Args, Parser, Subcommand};
 use serde::{Deserialize, Serialize};
 
 pub fn empty_args() -> RgArgs {
-    RgArgs {
-        config_paths: CorePaths {
-            home: None,
-            config_path: None,
-        },
-        global_settings: GlobalSettings {
-            network: Some("local".to_string()),
-            log_level: None,
-            offline: false,
-            words: None,
-            mnemonic_path: None,
-        },
-        cli_settings: CliSettings {
-            cold: false,
-            airgap: false,
-            account: None,
-            currency: None,
-            path: None,
-            verbose: false,
-            quiet: false,
-            pass: false,
-            interactive: false,
-            non_interactive: false,
-        },
-        debug_args: DebugArgs {
-            debug_id: None,
-            seed_address: None,
-            seed_port_offset: None,
-            genesis: false,
-        },
-        subcmd: None,
-    }
+    let mut args = RgArgs::default();
+    
+    // Set network to "local" if not already set
+    args.global_settings.network = Some("local".to_string());
+    
+    // // Set specific key secure settings
+    // args.global_settings.key_secure_settings.iterations = 100000;
+    // args.global_settings.key_secure_settings.memory = 1024;
+    // args.global_settings.key_secure_settings.parallel = 1;
+    
+    args
 }
 
-#[derive(Parser, Debug, Clone)]
+#[derive(Parser, Debug, Clone, Default)]
 #[clap(author, version, about, long_about = None)]
 pub struct CorePaths {
 
@@ -69,7 +48,58 @@ pub struct CorePaths {
 }
 
 
-#[derive(Parser, Debug, Clone)]
+
+
+#[derive(Parser, Debug, Clone, Default)]
+#[clap(author, version, about, long_about = None)]
+pub struct KeySecureSettings {
+
+    #[clap(short, long, env = "REDGOLD_CLI_WORDS")]
+    /// A directly embedded string of mnemonic words for controlling node identity
+    pub words: Option<String>,
+    /// Path to file containing string of mnemonic words for controlling node identity
+    #[clap(long, env = "REDGOLD_CLI_WORDFILE")]
+    pub wordfile: Option<String>,
+    /// Explicit path reference to a parse-able key file (typically a mnemonic)
+    #[clap(long, env = "REDGOLD_CLI_KEYFILE")]
+    pub keyfile: Option<String>,
+    /// Explicit path reference to a password file
+    #[clap(long, env = "REDGOLD_CLI_PASSFILE")]
+    pub passfile: Option<String>,
+    /// Explicit path reference to a passphrase file
+    #[clap(long, env = "REDGOLD_CLI_PHRASEFILE")]
+    pub phrasefile: Option<String>,
+    /// Time cost, iteration count for KDF, defaults to 100
+    #[clap(long, default_value = "100", env = "REDGOLD_CLI_ITERATIONS")]
+    pub iterations: i64,
+    /// Memory for KDF, defaults to 65536
+    #[clap(long, default_value = "65536", env = "REDGOLD_CLI_MEMORY")]
+    pub memory: i64,
+    /// Parallelization for KDF, defaults to 2
+    #[clap(long, default_value = "2", env = "REDGOLD_CLI_PARALLEL")]
+    pub parallel: i64,
+    /// Indicates you're operating on Qubes OS and should copy the generated key to a GPG qube
+    #[clap(long)]
+    pub qubes: bool,
+    /// Offset to use in the derivation path, automatically overrides the last portion
+    /// of the path. Leave empty if you're manually specifying the entire derivation path..
+    #[clap(long)]
+    pub index: Option<i64>,
+    /// KDF to use for key derivation, defaults to argon2id
+    #[clap(long, default_value = "argon2id", env = "REDGOLD_CLI_KDF")]
+    pub kdf: Option<String>,
+    /// Insecurely dump debug key info to the console, this is not recommended for production use, only if you're having difficulty figuring out which keys you've
+    #[clap(long, default_value = "false")]
+    pub insecure_dump_debug_key_info: bool,
+
+    
+}
+
+
+
+
+
+#[derive(Parser, Debug, Clone, Default)]
 #[clap(author, version, about, long_about = None)]
 pub struct GlobalSettings {
 
@@ -83,19 +113,13 @@ pub struct GlobalSettings {
     #[clap(long)]
     /// Disable all network requests, only use local data for offline signing or other purposes.
     pub offline: bool,
-
     // Below need organization.
-
-    #[clap(short, long)]
-    /// A directly embedded string of mnemonic words for controlling node identity
-    pub words: Option<String>,
-    /// Path to file containing string of mnemonic words for controlling node identity
-    #[clap(long)]
-    pub mnemonic_path: Option<String>,
+    #[clap(flatten)]
+    pub key_secure_settings: KeySecureSettings,
 
 }
 
-#[derive(Parser, Debug, Clone)]
+#[derive(Parser, Debug, Clone, Default)]
 #[clap(author, version, about, long_about = None)]
 pub struct CliSettings {
     /// Require CLI commands to use a cold hardware wallet
@@ -126,13 +150,13 @@ pub struct CliSettings {
     #[clap(short, long, env = "REDGOLD_CLI_INTERACTIVE")]
     pub interactive: bool,
     /// Explicitly require non-interactive input for certain CLI operations (default depends on command)
-    #[clap(long, env = "REDGOLD_CLI_NON_INTERACTIVE")]
-    pub non_interactive: bool,
+    #[clap(long, env = "REDGOLD_CLI_AUTOMATION")]
+    pub automation: bool,
 
 }
 
 
-#[derive(Parser, Debug, Clone)]
+#[derive(Parser, Debug, Clone, Default)]
 #[clap(author, version, about, long_about = None)]
 pub struct DebugArgs {
     /// DEBUG ONLY PARAMETER for local testing, automatically generates keys based on index
@@ -154,7 +178,7 @@ pub struct DebugArgs {
 }
 
 /// Welcome to Redgold CLI -- here you can run a GUI, node, or use wallet or other CLI commands.
-#[derive(Parser, Debug, Clone)]
+#[derive(Parser, Debug, Clone, Default)]
 #[clap(author, version, about, long_about = None)]
 pub struct RgArgs {
 
@@ -179,7 +203,7 @@ pub struct RgArgs {
 impl RgArgs {
     pub fn clear_sensitive(&self) -> Self {
         let mut c = self.clone();
-        c.global_settings.words = None;
+        c.global_settings.key_secure_settings.words = None;
         c
     }
 }
@@ -205,6 +229,8 @@ pub enum RgTopLevelSubcommand {
     // Faucet(FaucetCli),
     Balance(BalanceCli),
     GenerateConfig(GenerateConfig),
+    GenerateSSH(GenerateSSH),
+    GenerateGpg(GenerateGpg),
     Swap(Swap),
     Stake(Stake),
     Debug(DebugCommand)
@@ -579,6 +605,45 @@ pub struct ColdWordMixer {
     pub password: Option<String>,
     #[clap(short, long, default_value = "100")]
     pub iterations: i32,
+}
+
+
+/// Generate a ssh key pair
+#[derive(Args, Debug, Clone, Serialize, Deserialize)]
+pub struct GenerateSSH {
+    #[clap(long, default_value = "100")]
+    pub iterations: i32,
+    
+    
+}
+
+
+/// Generate a gpg key pair from deterministic entropy
+#[derive(Args, Debug, Clone, Serialize, Deserialize)]
+#[command(
+    long_about = r#"Generate a gpg key pair from (typically) deterministic entropy.
+
+Example command:
+redgold --passfile /home/user/redgold-secure/passfile --phrasefile /home/user/redgold-secure/phrasefile --index 0 generate-gpg --user "John Doe" --email "john.doe@example.com""#
+)]
+pub struct GenerateGpg {
+    /// Source for deterministic entropy, hex encoded matching word entropy, not required
+    /// unless advanced user
+    #[clap(long)]
+    pub override_entropy: Option<String>,
+    /// Derivation time to use for the GPG key certificate metadata. Blank defaults to now. 
+    #[clap(long)]
+    pub time: Option<i64>,
+    /// The string to use for the GPG user name comment. Add additional comments to this field
+    /// space delimited if required.
+    #[clap(long)]
+    pub user: Option<String>,
+    /// The email to use for the GPG user name comment.
+    #[clap(long)]
+    pub email: Option<String>,
+    /// Randomize the time of the certificate to a random number of days in the past.
+    #[clap(long)]
+    pub random_time_days: Option<i64>,
 }
 
 /// Generate a mnemonic word list from random entropy

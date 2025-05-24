@@ -1,7 +1,7 @@
 <template>
   <div id="app-layout">
     <div class="header-container">
-      <AppHeader />
+      <AppMobileHeader />
     </div>
     <router-view></router-view>
   </div>
@@ -9,13 +9,21 @@
 
 <script>
 import { defineComponent } from 'vue';
-import AppHeader from '../components/AppHeader.vue';
+import AppMobileHeader from '../components/AppMobileHeader.vue';
+
+// Use development mode from environment variable
+const isDevMode = process.env.VUE_APP_DEV_MODE === 'true';
 
 export default defineComponent({
   name: 'AppLayout',
   components: {
-    AppHeader,
+    AppMobileHeader,
   },
+  data() {
+    return {
+      isDevMode
+    };
+  }
 });
 </script>
 

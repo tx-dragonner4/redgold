@@ -81,3 +81,23 @@ vue-explorer/src/wasm
 vue-explorer/public/wasm
 .ai
 .metals
+scratch
+vue-explorer/android/keystore/redgold.keystore
+
+# Android build artifacts
+vue-explorer/android/build/
+vue-explorer/android/.gradle/
+vue-explorer/android/app/build/
+vue-explorer/android/capacitor-cordova-android-plugins/build/
+vue-explorer/android/app/release/
+vue-explorer/android/app/debug/
+vue-explorer/android/local.properties
+vue-explorer/android/captures/
+vue-explorer/android/*.iml
+vue-explorer/android/.externalNativeBuild
+vue-explorer/android/.cxx
+
+# Keep Android resource files that should be in version control
+# These are app resources like icons, layouts, and configuration files
+# DO NOT ignore these directories as they contain important app assets
+# vue-explorer/android/app/src/main/res/

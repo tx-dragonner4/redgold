@@ -297,6 +297,12 @@ impl NodeConfig {
     pub fn aws_secret(&self) -> Option<String> {
         self.config_data.keys.as_ref().and_then(|k| k.aws_secret.clone())
     }
+    
+    pub fn gpg_qube_name(&self) -> Option<String> {
+        self.config_data.qubes.as_ref().and_then(|k| k
+            .names.as_ref()
+            .and_then(|n| n.gpg.clone()))
+    }
 
     pub fn multiparty_timeout(&self) -> Duration {
         Duration::from_secs(

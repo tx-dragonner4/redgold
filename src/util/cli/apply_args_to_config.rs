@@ -28,7 +28,7 @@ pub fn apply_args_final(rg_args: Box<RgArgs>, config: Box<ConfigData>) -> Box<Co
     let node = config.node.get_or_insert(Default::default());
     let debug = config.debug.get_or_insert(Default::default());
     let cli = config.cli.get_or_insert(Default::default());
-
+    let kdf = cli.kdf.get_or_insert(Default::default());
     if rg_args.debug_args.genesis {
         debug.genesis = Some(true);
     }
@@ -37,7 +37,7 @@ pub fn apply_args_final(rg_args: Box<RgArgs>, config: Box<ConfigData>) -> Box<Co
         config.network = Some(n.clone());
     }
 
-    if let Some(w) = rg_args.global_settings.words.as_ref() {
+    if let Some(w) = rg_args.global_settings.key_secure_settings.words.as_ref() {
         node.words = Some(w.clone());
     }
     
@@ -73,9 +73,41 @@ pub fn apply_args_final(rg_args: Box<RgArgs>, config: Box<ConfigData>) -> Box<Co
     if rg_args.cli_settings.interactive {
         cli.interactive = Some(true);
     }
-    if rg_args.cli_settings.non_interactive {
-        cli.non_interactive = Some(true);
+    if rg_args.cli_settings.automation {
+        cli.automation = Some(true);
     }
-
+    if rg_args.global_settings.key_secure_settings.keyfile.is_some() {
+        cli.keyfile = rg_args.global_settings.key_secure_settings.keyfile.clone();
+    }
+    if rg_args.global_settings.key_secure_settings.wordfile.is_some() {
+        cli.wordfile = rg_args.global_settings.key_secure_settings.wordfile.clone();
+    }
+    if rg_args.global_settings.key_secure_settings.phrasefile.is_some() {
+        cli.phrasefile = rg_args.global_settings.key_secure_settings.phrasefile.clone();
+    }
+    if rg_args.global_settings.key_secure_settings.passfile.is_some() {
+        cli.passfile = rg_args.global_settings.key_secure_settings.passfile.clone();
+    }
+    if rg_args.global_settings.key_secure_settings.insecure_dump_debug_key_info {
+        cli.insecure_dump_debug_key_info = Some(true);
+    }
+    if rg_args.global_settings.key_secure_settings.words.is_some() {
+        cli.words = rg_args.global_settings.key_secure_settings.words.clone();
+    }
+    if rg_args.global_settings.key_secure_settings.iterations > 0 {
+        kdf.iterations = Some(rg_args.global_settings.key_secure_settings.iterations);
+    }
+    if rg_args.global_settings.key_secure_settings.memory > 0 {
+        kdf.memory = Some(rg_args.global_settings.key_secure_settings.memory);
+    }
+    if rg_args.global_settings.key_secure_settings.parallel > 0 {
+        kdf.parallel = Some(rg_args.global_settings.key_secure_settings.parallel);
+    }
+    if rg_args.global_settings.key_secure_settings.qubes {
+        cli.qubes = Some(true);
+    }
+    if rg_args.global_settings.key_secure_settings.index.is_some() {
+        cli.index = rg_args.global_settings.key_secure_settings.index.clone();
+    }
     config
 }

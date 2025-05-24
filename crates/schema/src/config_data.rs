@@ -152,6 +152,14 @@ pub struct Keys {
     pub ai: Option<AiKeys>,
 }
 
+#[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
+#[serde(default)] // This allows fields to be omitted in TOML
+pub struct KdfSettings {
+    pub iterations: Option<i64>,
+    pub memory: Option<i64>,
+    pub parallel: Option<i64>,
+}
+
 
 #[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
 #[serde(default)] // This allows fields to be omitted in TOML
@@ -174,7 +182,30 @@ pub struct CliSettings {
     pub quiet: Option<bool>,
     pub passphrase: Option<bool>,
     pub interactive: Option<bool>,
-    pub non_interactive: Option<bool>
+    pub automation: Option<bool>,
+    pub keyfile: Option<String>,
+    pub wordfile: Option<String>,
+    pub words: Option<String>,
+    pub passfile: Option<String>,
+    pub phrasefile: Option<String>,
+    pub kdf: Option<KdfSettings>,
+    pub qubes: Option<bool>,
+    pub index: Option<i64>,
+    pub insecure_dump_debug_key_info: Option<bool>,
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
+#[serde(default)] // This allows fields to be omitted in TOML
+pub struct QubesSettings {
+    pub enabled: Option<bool>,
+    pub names: Option<QubeNameConfig>
+}
+
+#[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
+#[serde(default)] // This allows fields to be omitted in TOML
+pub struct QubeNameConfig {
+    pub gpg: Option<String>,
+    pub crypt: Option<String>
 }
 
 #[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
@@ -194,7 +225,7 @@ impl TrustRatingLabelUserInput {
 }
 
 // Migrate node_config stuff here
-#[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, Debug, Eq, PartialEq, Default)]
 #[serde(default)] // This allows fields to be omitted in TOML
 pub struct ConfigData {
     pub network: Option<String>,
@@ -212,7 +243,8 @@ pub struct ConfigData {
     pub external: Option<ExternalResources>,
     pub keys: Option<Keys>,
     pub email: Option<EmailSettings>,
-    pub cli: Option<CliSettings>
+    pub cli: Option<CliSettings>,
+    pub qubes: Option<QubesSettings>
 }
 
 impl ConfigData {
@@ -363,6 +395,7 @@ impl ConfigData {
             keys: None,
             email: None,
             cli: None,
+            qubes: None,
         }
     }
 }
@@ -376,27 +409,4 @@ use std::env;
 
 fn get_home_dir() -> Option<String> {
     env::var("HOME").or_else(|_| env::var("USERPROFILE")).ok()
-}
-
-impl Default for ConfigData {
-    fn default() -> Self {
-        Self {
-            network: None,
-            home: get_home_dir(),
-            config: None,
-            data: None,
-            bulk: None,
-            node: None,
-            party: None,
-            debug: None,
-            local: Default::default(),
-            portfolio: Default::default(),
-            secure: Default::default(),
-            offline: None,
-            external: None,
-            keys: None,
-            email: None,
-            cli: None
-        }
-    }
 }

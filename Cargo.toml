@@ -89,6 +89,7 @@ redgold-cli = { path = "crates/cli" , version = "0.1.48" }
 utoipa = { version = "4.1.0", features = ["axum_extras", "yaml"] }
 utoipa-swagger-ui = "5.0.0"
 
+bon = "3.6.3"
 # Serialization
 serde = { version = "1.0.130", features = ["default", "derive"] }
 serde_json = "1.0.59"

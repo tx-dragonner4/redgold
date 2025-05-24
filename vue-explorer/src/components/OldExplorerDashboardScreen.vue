@@ -52,7 +52,7 @@ import { mapGetters } from 'vuex';
 import rustWebSocketClient from '@/utils/rust-websocket-client';
 
 export default {
-  name: 'DashboardScreen',
+  name: 'OldExplorerDashboardScreen',
   components: {
     BriefObservation,
     BriefTransaction,

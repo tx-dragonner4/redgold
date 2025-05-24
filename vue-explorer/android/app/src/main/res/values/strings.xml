@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">redgold-explorer</string>
+    <string name="title_activity_main">redgold-explorer</string>
+    <string name="package_name">io.redgold.app</string>
+    <string name="custom_url_scheme">io.redgold.app</string>
+</resources>

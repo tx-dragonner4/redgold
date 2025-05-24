@@ -168,7 +168,7 @@ export default defineComponent({
 .sidebar-item {
   display: flex;
   align-items: center;
-  padding: 12px 20px;
+  padding: 10px 20px; /* Reduced padding to fix vertical alignment */
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
@@ -182,9 +182,11 @@ export default defineComponent({
 }
 
 .sidebar-item.active {
-  background-color: rgba(139, 105, 20, 0.3);
+  background-color: rgba(139, 105, 20, 0.5); /* Darker gold color */
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center; /* Ensure content is vertically centered */
 }
 
 .sidebar-item.active::before {
@@ -206,6 +208,8 @@ export default defineComponent({
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative; /* Added for better alignment */
+  top: -1px; /* Slight adjustment to align with text */
 }
 
 .sidebar-icon svg {
@@ -222,6 +226,9 @@ export default defineComponent({
 .sidebar-text {
   font-size: 1rem;
   font-weight: 500;
+  line-height: 1.2; /* Added line-height to improve vertical alignment */
+  display: flex;
+  align-items: center;
 }
 
 /* Main Content Styles */

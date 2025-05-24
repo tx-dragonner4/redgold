@@ -101,7 +101,7 @@ export default defineComponent({
 .explorer-elements-container {
   display: flex;
   align-items: center;
-  background-color: #000;
+  background-color: #121212;
   width: 100%;
   padding: 0.3rem 1.5rem;
   box-sizing: border-box;
@@ -109,15 +109,15 @@ export default defineComponent({
 
 /* Search bar styling */
 .search-bar-container {
-  background-color: #000;
+  background-color: #121212;
   flex: 0 1 auto;
   margin: 0;
-  padding-left: 5rem;
+  padding-left: 6.5rem;
   box-sizing: border-box;
 }
 
 .search-bar {
-  background-color: #000;
+  background-color: #121212;
   padding: 0.2rem;
   margin: 0;
   border-radius: 0.3rem;
@@ -147,7 +147,7 @@ export default defineComponent({
   display: flex;
   align-items: center;
   gap: 10px;
-  background-color: #000;
+  background-color: #121212;
   padding: 0.3rem 0;
   margin-left: 3rem;
   height: 40px; /* Set a fixed height to ensure consistent alignment */

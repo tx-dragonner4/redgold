@@ -74,7 +74,7 @@ pub async fn get_address_info(relay: &Relay, limit: Option<i64>, offset: Option<
     let mut a = a.clone().as_internal();
     let res = relay.ds.transaction_store.query_utxo_address(&a).await?;
     let mut info = AddressInfo::from_utxo_entries(a.clone(), res);
-    let limit = limit.unwrap_or(10);
+    let limit = limit.unwrap_or(100);
     let offset = offset.unwrap_or(0);
     info.recent_transactions = relay.ds.transaction_store.get_all_tx_for_address(&a, limit, offset).await?;
     Ok(info)

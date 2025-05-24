@@ -1,6 +1,8 @@
 use crossterm::event::{read, Event, KeyCode, KeyEvent};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
-use redgold_schema::{ErrorInfoContext, RgResult};
+use redgold_common_no_wasm::readers_writers::FileUtils;
+use redgold_schema::observability::errors::Loggable;
+use redgold_schema::{ErrorInfoContext, RgResult, SafeOption};
 use redgold_schema::conf::node_config::NodeConfig;
 use redgold_schema::keys::words_pass::WordsPass;
 
@@ -38,15 +40,24 @@ pub fn get_input(prompt: impl Into<String>, is_password: bool) -> RgResult<Optio
     Ok(Some(password))
 }
 
+
+use async_trait::async_trait;
+#[async_trait]
 pub trait NodeConfigExt {
+    async fn phrasefile(&self) -> Option<String>;
+    async fn keyfile(&self) -> Option<WordsPass>;
+    async fn passfile(&self) -> Option<String>;
     fn cli_get_words_pass(&self, default_behavior: bool) -> WordsPass;
 }
 
+
+#[async_trait]
 impl NodeConfigExt for NodeConfig {
     fn cli_get_words_pass(&self, default_behavior: bool) -> WordsPass {
         // TODO move to nodeconfig impl
+
         let mut pass = self.config_data.cli.as_ref().and_then(|c| c.passphrase.clone()).unwrap_or(default_behavior);
-        if self.config_data.cli.as_ref().and_then(|c| c.non_interactive.clone()).unwrap_or(false) {
+        if self.config_data.cli.as_ref().and_then(|c| c.automation.clone()).unwrap_or(false) {
             pass = false;
         }
 
@@ -67,5 +78,33 @@ impl NodeConfigExt for NodeConfig {
 
         WordsPass::new(default, pass)
     }
+
+    async fn passfile(&self) -> Option<String> {
+        if let Some(p) = self.config_data.cli.as_ref().and_then(|c| c.passfile.clone()) {
+            p.read_string().await.log_error().ok().map(|s| s.trim_end().to_string())
+        } else {
+            None
+        }
+    }
+
+
+    async fn phrasefile(&self) -> Option<String> {
+        if let Some(p) = self.config_data.cli.as_ref().and_then(|c| c.phrasefile.clone()) {
+            p.read_string().await.log_error().ok().map(|s| s.trim_end().to_string())
+        } else {
+            None
+        }
+    }
+
+
+    async fn keyfile(&self) -> Option<WordsPass> {
+        if let Some(p) = self.config_data.cli.as_ref().and_then(|c| c.keyfile.clone()) {
+            if let Some(p) = p.read_string().await.log_error().ok() {
+                return Some(WordsPass::new(p, None));
+            }
+        }
+        None
+    }
+
 
 }

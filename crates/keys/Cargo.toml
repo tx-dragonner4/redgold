@@ -82,7 +82,7 @@ flume = {workspace = true}
 #async-trait = "0.1.85"
 csv = {workspace = true}
 chrono = {workspace = true}
-
+bon =  {workspace = true}
 
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 sequoia-openpgp = { version = "1.21.2" }
