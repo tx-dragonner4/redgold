@@ -21,7 +21,7 @@ toml = {workspace = true}
 parquet_derive = {workspace = true}
 sha3 = "0.10.8"
 prost = "0.11.9"
-prost-helper = "0.7.0"
+prost-helper = "0.8.3"
 serde = { workspace = true}
 serde_json = { workspace = true}
 serde_cbor = { workspace = true}
@@ -82,7 +82,7 @@ wasm-bindgen = "0.2.100"
 [build-dependencies]
 prost-build = "0.8"
 prost-serde = "0.3.0"
-prost-helper = "0.2.0"
+prost-helper = "0.8.3"
 serde = "1.0.130"
 serde_json = "1.0.59"
 num-traits = "0.2.15"
